@@ -1,5 +1,11 @@
 # home
 
+## INFO / LOG · 2026-12-31 · Nuitée search controls
+
+Home now sends one `getHomeLivePrices` request for the displayed hotel and destination IDs. The backend resolves the published catalogue, batches up to 100 unique exact Nuitée mappings and assigns each destination its lowest eligible returned stay total. Direct hotel cards take priority, then the other destinations take turns. Unmapped hotels stay unpriced. This supersedes broad per-card location and hotel-name searches. Existing Duffel property IDs and configured flight-price baselines retain their original supplier.
+
+The shared cache keeps only hotel IDs, amounts, currencies and timestamps for 10 minutes, or one minute for empty results. It separates dates, currency, market-derived nationality, party and room mix. A failed batch has a 20-second retry delay. The card labels the estimate and drops it on expiry. Checkout always uses a separate live selection. Destination suggestions still come from SKANDI and travelers can search standard rates by destination. No Nuitée Places, location discovery or Price Index endpoint is enabled. See [rollout and limits](../booking/README.md).
+
 ## INFO / LOG · 2026-12-31 · Nuitée Connect
 
 The live price request includes market currency and language. Home and the embedded checkout share the existing placement and receiver. Hotel-only and package results use the [current hotel supplier flow](../booking/README.md). An active Nuitée hotel channel takes precedence over the older direct accommodation mapping. Card copy describes live hotel prices without assuming a particular supplier.

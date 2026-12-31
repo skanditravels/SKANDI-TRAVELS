@@ -61,7 +61,7 @@ function fixture(opts={}) {
       events.push('prebook');
       const data={offerId,prebookId,hotelId,checkin:request.checkin,checkout:request.checkout,currency:request.currency,
         price:total(),roomTypes:[{rates:rates()}],boardChanged:false,cancellationChanged:false,secretKey:'private-transaction'};
-      opts.editPrebook?.(data);
+      opts.editPrebook?.(data,events.filter(e=>e==='prebook').length);
       return reply({data});
     }
     if(path==='/v3.0/rates/book'){
@@ -77,9 +77,19 @@ function fixture(opts={}) {
     if(method==='PUT')return reply({data:{bookingId:booked.bookingId,status:'CANCELLED',refund_amount:booked.price,currency:'SEK'}});
     throw Error('Unexpected network request');
   }
-  const client=load('nuiteeClient',{...base,fetch:respond},'nuiteeClient,nuiteeError');
+  const meterCalls=[];
+  const rpcRequest=async ({functionName,body})=>{
+    assert.equal(functionName,'nuitee_request_v1');
+    meterCalls.push(body);
+    if(opts.meter)return opts.meter(body);
+    const {p_action,p_args}=body;
+    if(p_action==='begin')return {state:'allowed',ticket:randomBytes(16).toString('hex')};
+    return p_args.prices ? {state:'cached',prices:p_args.prices,checkedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+600000).toISOString()} : {state:'finished'};
+  };
+  const usage=load('nuiteeUsage',{createHash,rpcRequest},'meteredNuitee');
+  const client=load('nuiteeClient',{...base,...usage,fetch:respond},'nuiteeClient,nuiteeError');
   const hotel=load('nuiteeStays',{...base,...client,...security},
-    'searchNuiteeStays,fetchNuiteeRates,quoteNuiteeRate,getNuiteeQuote,assertNuiteeSearch,verifyNuiteeGuests,verifyNuiteePayment,createNuiteeBooking,getNuiteeBooking,cancelNuiteeBooking');
+    'searchNuiteeStays,nuiteeHomePrices,refreshNuiteeQuote,fetchNuiteeRates,quoteNuiteeRate,getNuiteeQuote,assertNuiteeSearch,verifyNuiteeGuests,verifyNuiteePayment,createNuiteeBooking,getNuiteeBooking,cancelNuiteeBooking');
   const store={
     addCartItem:async(_,item)=>items.push(item),
     createOwnedCart:async(_,input)=>row={cart_id:cartId,...input},
@@ -143,7 +153,7 @@ function fixture(opts={}) {
       await core.prepareHotelPaymentCore(customer,{cartId});
     }
   }
-  return {hotel,core,config,select,ready,calls,events,items,payments,get row(){return row},get intent(){return intent}};
+  return {hotel,core,config,select,ready,meterCalls,calls,events,items,payments,get row(){return row},get intent(){return intent}};
 }
 
 test('Nuitée hotel, from search through an authorized Stripe capture and retrieval',async()=>{
@@ -167,7 +177,7 @@ test('Nuitée hotel, from search through an authorized Stripe capture and retrie
   assert.equal(result.orderId,'ntb_s_T987');
   assert.equal(f.payments[0].payload.nuiteeStayBookingId,result.orderId);
   await f.core.commitHotelBookingCore(customer,pay);
-  assert.deepEqual(f.events,['rates','rates','prebook','authorize','book','capture']);
+  assert.deepEqual(f.events,['rates','rates','prebook','prebook','authorize','book','capture']);
   const body=f.calls.at(-1).body;
   assert.equal(body.clientReference,'SK-'+cartId);
   assert.equal(body.prebookId,prebookId);
@@ -187,7 +197,7 @@ test('Nuitée + Duffel package captures only once after both suppliers confirm',
   assert.deepEqual(f.items.map(i=>i.payload.provider),['Duffel','Nuitee']);
   await f.core.commitPackageBookingCore(customer,pay);
   await f.core.commitPackageBookingCore(customer,pay);
-  assert.deepEqual(f.events,['rates','rates','prebook','authorize','book','flight','capture']);
+  assert.deepEqual(f.events,['rates','rates','prebook','prebook','authorize','book','flight','capture']);
   assert.equal(f.row.payload.stayBooking.id,'ntb_s_T987');
   assert.equal(f.row.payload.airOrder.id,'ord_test');
 });
@@ -377,6 +387,7 @@ test('Inventory quotes use the saved Nuitée channel, check membership and never
   allowed=true;
   const result=await inv.getInventoryHotelSupplierRatesCore(criteria);
   assert.deepEqual(f.calls[0].body.hotelIds,[hotelId]);
+  assert.deepEqual(f.events,["rates"]);
   const rate=result.rates[0];
   const input={...criteria,searchResultId:result.searchResultId,rateId:rate.rateId,nuiteeToken:rate.nuiteeToken};
   const review=await inv.getInventoryHotelSupplierQuoteCore(input);
@@ -386,4 +397,153 @@ test('Inventory quotes use the saved Nuitée channel, check membership and never
   channel.active=false;
   await assert.rejects(inv.getInventoryHotelSupplierQuoteCore(input),/active supplier/);
   assert.ok(!f.events.includes('book'));
+});
+
+test('Home coalesces a sorted batch, keeps prices only, and separates occupancy and market',async()=>{
+  const f=fixture();
+  const [one,two]=await Promise.all([
+    f.hotel.nuiteeHomePrices(search,['lpzz',hotelId,hotelId]),
+    f.hotel.nuiteeHomePrices(search,[hotelId,'lpzz'])
+  ]);
+  assert.equal(f.calls.length,1);
+  assert.deepEqual(f.calls[0].body.hotelIds,[hotelId,'lpzz']);
+  assert.equal(f.calls[0].body.includeHotelData,false);
+  assert.doesNotMatch(JSON.stringify(f.calls[0].body),/sessionId|iataCode|longitude|latitude|placeId/);
+  assert.deepEqual(one,two);
+  assert.deepEqual(one.prices,[{id:hotelId,amount:'200.50',currency:'SEK'}]);
+  assert.doesNotMatch(JSON.stringify(f.meterCalls),/test-private|sandbox_fixture|secretKey|occupancies|nationality|prebookId|guests/i);
+  await Promise.all([f.hotel.nuiteeHomePrices({...search,childAges:[8]},[hotelId,'lpzz']),
+    f.hotel.nuiteeHomePrices({...search,currency:'USD'},[hotelId,'lpzz']),
+    f.hotel.nuiteeHomePrices({...search,language:'NO'},[hotelId,'lpzz']),
+    f.hotel.nuiteeHomePrices({...search,returnDate:day(35)},[hotelId,'lpzz'])]);
+  assert.equal(new Set(f.meterCalls.filter(c=>c.p_action==='begin').map(c=>c.p_args.key)).size,5);
+  assert.deepEqual((await f.hotel.nuiteeHomePrices(search,['lpzz'])).prices,[]);
+  await assert.rejects(f.hotel.nuiteeHomePrices(search,['fake-place']));
+  await assert.rejects(f.hotel.nuiteeHomePrices(search,[]));
+  assert.equal(f.calls.length,6);
+});
+test('Another Wix worker can serve cached prices without any supplier request',async()=>{
+  const prices=[{id:hotelId,amount:'205.00',currency:'SEK'}];
+  const f=fixture({meter:()=>({state:'cached',prices})});
+  assert.deepEqual((await f.hotel.nuiteeHomePrices(search,[hotelId])).prices,prices);
+  assert.equal(f.calls.length,0);
+});
+test('A limit, missing migration or previous pending lookup prevents outbound rate requests',async()=>{
+  for(const [state,code] of [['limit','NUITEE_RATE_LIMIT'],['pending','NUITEE_REQUEST_BUSY'],['missing','NUITEE_METER_UNAVAILABLE']]){
+    const f=fixture({meter:()=>{if(state==='missing')throw Error('internal');return {state}}});
+    await assert.rejects(f.hotel.searchNuiteeStays(search),{code});
+    assert.equal(f.calls.length,0);
+  }
+});
+test('A hotel checkout rechecks the exact offer, uses the replacement hold and resumes once',async()=>{
+  const f=fixture({editPrebook:(d,n)=>{d.prebookId='hold-'+n}});
+  await f.ready();
+  await f.core.prepareHotelPaymentCore(customer,{cartId});
+  await f.core.commitHotelBookingCore(customer,pay);
+  assert.deepEqual(f.events,['rates','rates','prebook','prebook','authorize','book','capture']);
+  assert.equal(f.calls.at(-1).body.prebookId,'hold-2');
+  assert.deepEqual(f.meterCalls.filter(c=>c.p_action==='begin').map(c=>c.p_args.operation),
+    ['search','rooms','prebook','verify','book']);
+  assert.doesNotMatch(JSON.stringify(f.meterCalls),/sandbox_fixture|hold-|Anna|@example|private-offer|pi_test/);
+});
+for(const pack of [false,true]) {
+  test((pack?'Package':'Hotel')+' checkout stops before payment on a final price or condition change',async()=>{
+    for(const change of [d=>d.price++,d=>d.termsAndConditions='New condition',d=>d.roomTypes[0].rates[0].retailRate.taxesAndFees[0].amount++,
+      d=>d.roomTypes[0].rates[1].retailRate.taxesAndFees[1].amount++,d=>d.cancellationChanged=true,d=>d.hotelId='lpother']){
+      const f=fixture({editPrebook:(d,n)=>{if(n===2)change(d)}});
+      await assert.rejects(f.ready(pack),{code:'STAY_RATE_REQUIRED'});
+      assert.deepEqual(f.events,['rates','rates','prebook','prebook']);
+      assert.equal(f.intent,undefined);
+    }
+  });
+}
+test('A guarded purchase cannot be replayed across workers and is sent for reconciliation',async()=>{
+  const f=fixture({meter:body=>body.p_args.operation==='book'?{state:'held'}:{state:'allowed',ticket:'example'}});
+  await f.ready();
+  await assert.rejects(f.core.commitHotelBookingCore(customer,pay),{code:'BOOKING_RECONCILIATION_REQUIRED'});
+  assert.equal(f.row.status,'ReconciliationRequired');
+  assert.ok(!f.events.includes('book')&&!f.events.includes('capture'));
+});
+test('Inventory readers see usage. Only a system admin can save audited settings for the active account',async()=>{
+  const src=readFileSync(new URL('../src/backend/SKANDI_CORE/inventory.js',import.meta.url),'utf8');
+  const code=src.slice(src.indexOf('async function requireInventoryAccess('),src.indexOf('function actorName('))+
+    src.slice(src.indexOf('async function inventoryNuiteeUsageCore('),src.indexOf('async function readHotelSupplierAvailability('));
+  let session={},saved;
+  const actor='3f742235-188b-49bd-888f-8c59e5cd9283';
+  const usage={mode:'sandbox',remaining:50};
+  const ctx={getStaffPortalSessionCore:async()=>session,object:x=>x||{},array:x=>Array.isArray(x)?x:[],
+    lower:s=>String(s).toLowerCase(),isUuid:v=>v===actor,nuiteeClient:async()=>({live:false}),
+    nuiteeUsageStatus:async()=>usage,configureNuiteeUsage:async(live,settings)=>{saved={live,settings};return usage}};
+  const act=new Function(...Object.keys(ctx),code+';return inventoryNuiteeUsageCore')(...Object.values(ctx));
+  await assert.rejects(act(),/INVENTORY_AUTH_REQUIRED/);
+  session={loggedIn:true,authorized:true,profile:{id:actor},permissionKeys:['inventory-control']};
+  assert.equal((await act()).canEdit,false);
+  const settings={save:true,limit:1000,revision:1,mode:'sandbox',unitMicros:null,budgetCents:null,actor:'forged',isSystemAdmin:true};
+  await assert.rejects(act(settings),/INVENTORY_WRITE_ACCESS_DENIED/);
+  session.isSystemAdmin=true;
+  for(const invalid of [{mode:'live'},{revision:0},{limit:-1},{limit:1.4},{budgetCents:100},{unitMicros:0,budgetCents:10}]){
+    await assert.rejects(act({...settings,...invalid}),/INVENTORY_NUITEE_LIMIT_INVALID/);
+  }
+  assert.equal(saved,undefined);
+  assert.equal((await act({...settings,limit:0})).canEdit,true);
+  assert.deepEqual(saved,{live:false,settings:{limit:0,revision:1,actor,unitMicros:null,budgetCents:null}});
+});
+
+test('Home sends one batch, filters hidden or unrelated hotels and applies estimates by published ID',async()=>{
+  const src=readFileSync(new URL('../src/backend/SKANDI_CORE/homeContent.js',import.meta.url),'utf8');
+  const destination=readFileSync(new URL('../src/public/destinationContent.js',import.meta.url),'utf8')
+    .replace(/^import.*$/gm,'').replace(/^export /gm,'');
+  const createDestinationContent=new Function(destination+';return createDestinationContent')();
+  const city={id:'city',entityType:'CITY',name:'City'};
+  const record=(id,propId,parentEntityId='city',status='PUBLISHED')=>({
+    entityType:'HOTEL',id,name:id,parentEntityId,details:{status,providerAccommodationId:propId}});
+  const hotel=record('hotel',hotelId), other=record('other','lpother','elsewhere');
+  const unknown=record('unknown',''),old=record('old','acc_x');
+  const baseline={...record('baseline','lpbase','elsewhere'),homePriceConfigured:true,
+    livePriceFound:true,priceExpiresAt:day(1),fromPrice:55};
+  const content={hotels:[hotel,other,unknown,old,baseline],destinations:[city]};
+  const records=[city,...content.hotels,record('child','lpchild'),record('hidden','lphidden','city','HIDDEN')];
+  let requests=[],legacy=[],expired=false;
+  const ctx={createDestinationContent,catalog:async()=>records,getHomeContentCore:async()=>content,
+    searchLiveStaysCore:async query=>{
+      legacy.push(query);
+      return {items:[{accommodationId:'acc_x',currency:'SEK',total:90}]};
+    },
+    nuiteeHomePrices:async (query,ids)=>{
+      requests.push({query,ids});
+      return {prices:[[hotelId,'500.00'],['lpchild','300.00'],['lpother','100.00'],['lphidden','10.00'],['lpfake','5.00']]
+        .map(([id,amount])=>({id,amount,currency:'SEK'})),checkedAt:new Date().toISOString(),expiresAt:day(expired?-1:1)};
+    }};
+  const code=src.slice(src.indexOf('function clean('),src.indexOf('function publicRecord('))+
+    src.slice(src.indexOf('function visibleHomeRecords('),src.indexOf('export async function getHomeContentCore('))+
+    src.slice(src.indexOf('function priceSearch(')).replace(/^export /gm,'');
+  const run=new Function(...Object.keys(ctx),code+';return getHomeLivePricesCore')(...Object.values(ctx));
+  const input={recordIds:['city','unknown','other','hotel','old','baseline'],language:'SV',priceSearch:{...search,
+    placeId:'test',accommodationId:'lpfake',location:{latitude:1,longitude:1}}};
+  const {cards}=await run(input);
+  assert.equal(requests.length,1);
+  assert.deepEqual(requests[0].ids.sort(),[hotelId,'lpchild','lpother'].sort());
+  assert.doesNotMatch(JSON.stringify(requests),/lpfake|placeId|latitude|iataCode/);
+  assert.deepEqual(legacy[0].accommodationIds,['acc_x']);
+  assert.deepEqual(Object.fromEntries(cards.map(c=>[c.id,c.fromPrice])),{city:300,hotel:500,unknown:null,other:100,old:90,baseline:55});
+  assert.equal(cards.find(c=>c.id==='city').resolvedNuiteeHotelId,'lpchild');
+  await assert.rejects(run({recordId:'forged'}));
+  assert.equal((await run({...input,recordIds:undefined,recordId:'unknown'})).card.livePriceFound,false);
+  assert.equal(requests.length,1);
+  expired=true;
+  assert.equal((await run(input)).cards.find(c=>c.id==='hotel').fromPrice,null);
+  const page=readFileSync(new URL('../src/pages/Home.n73w8.js',import.meta.url),'utf8');
+  const hydrate=page.slice(page.indexOf('async function hydrateLiveHomePrices'),page.indexOf('async function sendHomeBootstrap'));
+  let sent=0,posts=0;
+  const job={content:structuredClone(content),settings:{language:'SV',currency:'SEK'},priceSearch:{}};
+  const host=new Function('bootstrapJob','getHomeLivePrices','postBootstrap',
+    'const boundedRead=p=>p,arr=x=>x||[];'+hydrate+';return hydrateLiveHomePrices')(job,async payload=>{
+      sent++;assert.equal(payload.priceSearch.currency,'SEK');
+      assert.deepEqual(payload.recordIds.sort(),[...input.recordIds].sort());
+      return {cards:[...cards].reverse()};
+    },()=>posts++);
+  await host({},job);
+  assert.equal(sent,1);assert.equal(posts,1);assert.equal(job.complete,true);
+  assert.equal(job.content.hotels[0].fromPrice,500);
+  assert.equal(job.content.destinations[0].fromPrice,300);
 });

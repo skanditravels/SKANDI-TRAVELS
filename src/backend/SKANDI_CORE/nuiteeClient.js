@@ -1,5 +1,6 @@
 // Server-only Nuitée Connect v3 transport. Never forward provider bodies or credentials
 // into web errors, analytics or logs. A booking or cancellation is never replayed here.
+import { meteredNuitee } from "backend/SKANDI_CORE/nuiteeUsage";
 import { fetch } from "wix-fetch";
 import { elevate } from "wix-auth";
 import { secrets } from "wix-secrets-backend.v2";
@@ -36,6 +37,12 @@ export async function nuiteeClient() {
   }
 
   async function request(path, method, body, timeoutMs, mutation = false) {
+    // No Places, geographic discovery or price-index endpoints. Coordinates
+    // and IATA from SKANDI can only scope an explicit hotel rate request.
+    const route=path===API+"/hotels/rates" || path===BOOK+"/rates/prebook" || path===BOOK+"/rates/book";
+    const booking=path.startsWith(BOOK+"/bookings/") && /^[A-Za-z0-9_-]+$/.test(path.slice((BOOK+"/bookings/").length));
+    if(!(route && method==="POST") && !(booking && ["GET","PUT"].includes(method)))
+      throw nuiteeError("NUITEE_ENDPOINT_DISABLED","Hotel operation is unavailable.",403);
     let timer;
     const run = async () => {
       const response = await fetch(path, {
@@ -74,12 +81,27 @@ export async function nuiteeClient() {
     if (!/^[A-Za-z0-9_-]{1,130}$/.test(id || "")) throw nuiteeError("STAY_BOOKING_NOT_FOUND", "Invalid hotel booking reference.");
     return BOOK + "/bookings/" + encodeURIComponent(id);
   }
+  // Never share the supplier's session-specific price hold between travelers.
+  // The Home summary below has no session and is shared across visitors.
+  function rates(body,rooms=false) {
+    return meteredNuitee(live,rooms?"rooms":"search",[key,body],
+      ()=>request(API+"/hotels/rates","POST",body,20000));
+  }
+  function homeRates(body,summarize) {
+    if(!Array.isArray(body.hotelIds)||!body.hotelIds.length||body.hotelIds.length>100)
+      throw nuiteeError("NUITEE_INVALID_HOME_BATCH","Select mapped properties.");
+    return meteredNuitee(live,"home",[key,body],async()=>{
+      const response=await request(API+"/hotels/rates","POST",body,20000);
+      return summarize(response);
+    });
+  }
   return {
-    live, settlement,
-    rates: body => request(API + "/hotels/rates", "POST", body, 20000),
-    prebook: offerId => request(BOOK + "/rates/prebook", "POST", { offerId, usePaymentSdk:false }, 25000),
-    book: body => request(BOOK + "/rates/book", "POST", body, 55000, true),
-    retrieve: id => request(bookingPath(id), "GET", null, 18000),
-    cancel: id => request(bookingPath(id), "PUT", null, 40000, true)
+    live, settlement, rates, homeRates,
+    prebook:(offerId,selectionId,verify=false)=>meteredNuitee(live,verify?"verify":"prebook",[key,selectionId,offerId],
+      ()=>request(BOOK+"/rates/prebook","POST",{offerId,usePaymentSdk:false},25000)),
+    book:body=>meteredNuitee(live,"book",body.clientReference,
+      ()=>request(BOOK+"/rates/book","POST",body,55000,true)),
+    retrieve:id=>meteredNuitee(live,"retrieve",[key,id],()=>request(bookingPath(id),"GET",null,18000)),
+    cancel:id=>meteredNuitee(live,"cancel",id,()=>request(bookingPath(id),"PUT",null,40000,true))
   };
 }

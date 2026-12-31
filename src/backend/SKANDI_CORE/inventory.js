@@ -22,7 +22,9 @@ import { requiredPublicationFields, inventoryInputOrigin, inventoryInputFields }
 import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings, validateHotelAllotmentDraft } from "backend/SKANDI_CORE/hotelRatePlans";
 import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState, inventoryDepartureInstant } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
-import { searchNuiteeStays, fetchNuiteeRates, quoteNuiteeRate } from "backend/SKANDI_CORE/nuiteeStays";
+import { nuiteeClient } from "backend/SKANDI_CORE/nuiteeClient";
+import { nuiteeUsageStatus, configureNuiteeUsage } from "backend/SKANDI_CORE/nuiteeUsage";
+import { searchNuiteeStays, quoteNuiteeRate } from "backend/SKANDI_CORE/nuiteeStays";
 import { searchDuffelStaysCore, fetchDuffelStayRatesCore, quoteDuffelStayCore } from "backend/SKANDI_CORE/duffelGround";
 import { projectInventoryTravelInfoPreview } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -2130,6 +2132,28 @@ export async function getInventoryTravelInfoPreviewCore(input={}){
   },language,verified)};
 }
 
+// Bind both the target account and the audit actor on the server.
+export async function inventoryNuiteeUsageCore(input={}) {
+  const write=input.save===true;
+  const session=await requireInventoryAccess({write});
+  const actor=actorId(session);
+  const canEdit=Boolean(actor && (session.isSystemAdmin===true || session.profile?.isSystemAdmin===true));
+  if(write && !canEdit)throw new Error("INVENTORY_WRITE_ACCESS_DENIED");
+  const {live}=await nuiteeClient();
+  const mode=live?"live":"sandbox";
+  let usage;
+  if(write) {
+    const {revision,limit,unitMicros,budgetCents}=input;
+    const valid=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+    if(input.mode!==mode || !valid(revision,1,2147483646) || !valid(limit,0,1000000) ||
+       !((unitMicros===null && budgetCents===null) || (valid(unitMicros,1,100000000) && valid(budgetCents,0,100000000))))
+      throw new Error("INVENTORY_NUITEE_LIMIT_INVALID");
+    usage=await configureNuiteeUsage(live,{revision,actor,limit,unitMicros,budgetCents});
+  } else usage=await nuiteeUsageStatus(live);
+  if(usage?.mode!==mode || !Number.isInteger(usage.remaining))throw new Error("INVENTORY_NUITEE_USAGE_UNAVAILABLE");
+  return {ok:true,canEdit,usage};
+}
+
 // Read-only supplier check for a saved, explicitly mapped property channel.
 // No provider booking, payment, inventory mutation or sales release.
 async function readHotelSupplierAvailability(input){
@@ -2171,12 +2195,12 @@ export async function getInventoryHotelSupplierRatesCore(input={}){
   await requireInventoryAccess();
   const criteria=await readHotelSupplierAvailability(input);
   const nuitee=criteria.accommodationId.startsWith("lp");
-  const search=nuitee?await searchNuiteeStays(criteria):await searchDuffelStaysCore({...criteria,fetchRates:false});
+  const search=nuitee?await searchNuiteeStays(criteria,true):await searchDuffelStaysCore({...criteria,fetchRates:false});
   const matches=array(search.items).filter(row=>row.accommodationId===criteria.accommodationId);
   if(!matches.length)return {ok:true,state:"NO_RESULTS",rates:[],checkedAt:now()};
   if(matches.length!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RESULT_AMBIGUOUS");
   assertHotelSupplierResult(matches[0],criteria);
-  const result=nuitee?await fetchNuiteeRates({searchResultId:matches[0].id,nuiteeToken:matches[0].nuiteeToken}):await fetchDuffelStayRatesCore({searchResultId:matches[0].id});
+  const result=nuitee?matches[0].available:await fetchDuffelStayRatesCore({searchResultId:matches[0].id});
   assertHotelSupplierResult(result.accommodation,criteria);
   const rates=array(result.rates).filter(rate=>(nuitee?/^ntr_[a-f0-9]{32}$/:/^rat_[A-Za-z0-9_]+$/).test(rate.rateId||rate.id||""))
     .map(rate=>({...hotelSupplierRateProjection(rate),...(nuitee?{nuiteeToken:rate.nuiteeToken}:{})}));

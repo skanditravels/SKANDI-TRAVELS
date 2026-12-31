@@ -1,5 +1,9 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-31 · Nuitée search controls
+
+Staff hotel and room rate requests share the [monthly search cap](../../skandi-embeds/booking/README.md) with the public website. A new purchase first checks the active writable file, previous components and sealed supplier quote, then repeats prebook for the selected offer. Changed terms or prices stop the purchase. Existing reservation retrieval and eligible cancellation remain available at the search limit. The receiver and message names are unchanged.
+
 ## INFO / LOG · 2026-12-31 · Nuitée Connect
 
 The existing hotel workbench and receiver retain their `DUFFEL_*` message names for compatibility. New destination searches use Nuitée. Saved legacy identifiers stay with Duffel. New supplier purchases require write access and an open, active ALTEA booking. The server records a `NUITEE` hotel component, preserving Duffel flight orders. A pending booking or failed local sync requires supplier review. Retrieve or cancel a Nuitée booking only through the linked component. Review any refund separately. See [the booking rollout guide](../../skandi-embeds/booking/README.md) for secrets, environment checks and database prerequisites.

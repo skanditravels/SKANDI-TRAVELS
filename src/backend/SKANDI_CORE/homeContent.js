@@ -1,10 +1,11 @@
 // /src/backend/SKANDI_CORE/homeContent.js
 // SKANDI V12 — canonical Home content and card-price orchestration.
 // Public Home content is projected from the same canonical public Inventory view used by Destination Flow.
-// Provider access reuses customerBooking; no provider HTTP, secrets or booking mutation here.
+// Customer booking and the shared hotel adapter own provider access.
 
 import { createDestinationContent } from "public/destinationContent";
 import { restRequest, storageGetPublicUrl } from "backend/SKANDI_CORE/supabaseServer";
+import { nuiteeHomePrices } from "backend/SKANDI_CORE/nuiteeStays";
 import { searchLiveFlightOffersCore, searchLiveStaysCore } from "backend/SKANDI_CORE/customerBooking";
 import { ensureEditorialContext } from "backend/SKANDI_CORE/publicContent";
 import { listAssetsCore, registerAssetUsageCore, deactivateAssetUsageCore } from "backend/SKANDI_CORE/assets";
@@ -705,10 +706,14 @@ function destinationSearchDto(records, record, language) {
   };
 }
 
+function visibleHomeRecords(records) {
+  return records.filter(row => !["HIDDEN", "ARCHIVED", "SUSPENDED"].includes(upper(obj(row.details).status, 30)));
+}
+
 export async function getHomeContentCore(input = {}) {
   const language = upper(input.language || "EN", 12) || "EN";
   const records = await catalog(input.force === true);
-  const visible = records.filter(row => !["HIDDEN", "ARCHIVED", "SUSPENDED"].includes(upper(obj(row.details).status, 30)));
+  const visible = visibleHomeRecords(records);
   const featured = visible.filter(row => row.homepageFeatured || row.featured).sort((a, b) => a.sortPriority - b.sortPriority || a.name.localeCompare(b.name));
   let airports = visible.filter(row => row.entityType === "AIRPORT").map(row => airportDto(visible, row, language));
   if (!airports.length) airports = await readAirportFallback();
@@ -1055,64 +1060,91 @@ function priceSearch(input = {}) {
 function noLivePrice(card, status = "UNAVAILABLE") {
   return { ...card, fromPrice:null, currency:"", livePriceFound:false, livePriceStatus:status };
 }
-function validStayPrice(item) {
-  const amount = Number(item?.total ?? item?.cheapestRateTotalAmount);
-  return Number.isFinite(amount) && amount > 0 && /^[A-Z]{3}$/.test(upper(item?.currency || item?.cheapestRateTotalCurrency, 3));
-}
-function nameKey(value) {
-  return clean(value, 500).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+// Always derive the full batch from published inventory. Neither a forged
+// provider ID nor a different order of requested cards may split the cache.
+function homeHotelBatch(cards, records) {
+  const view=createDestinationContent(()=>records);
+  const scopes=new Map(), names=new Map(), ids=new Set(), duffel=new Set();
+  for(const card of cards)if(!card.homePriceConfigured)scopes.set(card.id,[]);
+  // Resolve each mapped property's hierarchy once, even on large catalogues.
+  for(const hotel of view.records("HOTEL")) {
+    const id=view.stayMapping(hotel);
+    if(!id)continue;
+    const direct=scopes.get(hotel.id);
+    if(direct) {
+      direct.push(id);
+      if(id.startsWith("lp"))ids.add(id);
+      else duffel.add(id);
+    }
+    if(id.startsWith("lp")) {
+      for(const parent of view.ancestors(hotel))scopes.get(parent.id)?.push(id);
+    }
+    names.set(id,hotel.name);
+  }
+  // Feature exact hotel cards first, then give each destination a turn.
+  const groups=[...scopes.values()];
+  for(let i=0;ids.size<100 && groups.some(group=>group.length>i);i++){
+    for(const group of groups){
+      if(group[i]?.startsWith("lp"))ids.add(group[i]);
+      if(ids.size===100)break;
+    }
+  }
+  return {scopes,names,ids:[...ids],duffel:[...duffel]};
 }
 
-// Resolve the record on the server; callers cannot supply a fabricated card or
-// hotel/provider mapping. This is a read-only live quote, never a booking action.
 export async function getHomeLivePricesCore(input = {}) {
-  const content = await getHomeContentCore({ language:input.language });
-  const id = clean(input.recordId, 120);
-  const card = [...content.destinations, ...content.hotels].find(row => row.id === id);
-  if (!card) throw new Error("That Home record is not available.");
-  if (card.homePriceConfigured === true) {
-    const cached = card.livePriceFound === true && Date.parse(card.priceExpiresAt || "") > Date.now();
-    return { card:cached ? card : noLivePrice(card, card.livePriceStatus || "PENDING") };
-  }
-  const search = priceSearch(obj(input.priceSearch));
-  try {
-    const exactId = clean(card.nuiteeHotelId || card.duffelAccommodationId, 180);
-    const isHotel = card.entityType === "HOTEL";
-    const result = await searchLiveStaysCore({
-      ...search,
-      ...(isHotel && exactId
-        ? { accommodationId:exactId, fetchRates:true }
-        : { location:card.priceLookup, radiusKm:isHotel ? 4 : 25, fetchRates:false })
-    });
-    let candidates = arr(result?.items).filter(validStayPrice);
-    if (isHotel) {
-      candidates = candidates.filter(row => exactId
-        ? clean(row.accommodationId, 180) === exactId
-        : nameKey(row.name || row.title) === nameKey(card.name));
+  const content=await getHomeContentCore({language:input.language});
+  const all=[...content.hotels,...content.destinations];
+  const single=!Array.isArray(input.recordIds);
+  const wanted=new Set((single?[input.recordId]:input.recordIds.slice(0,22)).map(id=>clean(id,120)));
+  const requested=all.filter(card=>wanted.has(card.id));
+  if(!requested.length)throw new Error("That Home record is not available.");
+  const search=priceSearch({...obj(input.priceSearch),language:input.language||input.priceSearch?.language});
+  const batch=homeHotelBatch(all,visibleHomeRecords(await catalog()));
+  const prices=new Map(), failed=new Set();
+  const needed=requested.flatMap(card=>batch.scopes.get(card.id)||[]);
+  const readNuitee=async()=>{
+    if(!needed.some(id=>batch.ids.includes(id)))return;
+    try {
+      const result=await nuiteeHomePrices(search,batch.ids);
+      if(!(Date.parse(result.expiresAt)>Date.now()))throw new Error("Expired prices");
+      for(const price of result.prices) {
+        if(batch.ids.includes(price.id) && price.currency===search.currency && Number(price.amount)>0)
+          prices.set(price.id,{...price,checkedAt:result.checkedAt,expiresAt:result.expiresAt});
+      }
+    } catch (_) { for(const id of batch.ids)failed.add(id); }
+  };
+  const readDuffel=async()=>{
+    if(!needed.some(id=>batch.duffel.includes(id)))return;
+    try {
+      const result=await searchLiveStaysCore({...search,accommodationIds:batch.duffel,fetchRates:true});
+      for(const item of arr(result?.items)) {
+        const id=item.accommodationId, amount=Number(item.total??item.cheapestRateTotalAmount);
+        const currency=upper(item.currency||item.cheapestRateTotalCurrency,3);
+        if(!batch.duffel.includes(id)||!Number.isFinite(amount)||amount<=0||currency!==search.currency)continue;
+        if(item.expiresAt && !(Date.parse(item.expiresAt)>Date.now()))continue;
+        if(!prices.has(id)||amount<prices.get(id).amount)
+          prices.set(id,{id,amount,currency,checkedAt:new Date().toISOString(),expiresAt:item.expiresAt||null});
+      }
+    } catch (_) { for(const id of batch.duffel)failed.add(id); }
+  };
+  await Promise.all([readNuitee(),readDuffel()]);
+  const cards=requested.map(card=>{
+    if(card.homePriceConfigured) {
+      return card.livePriceFound && Date.parse(card.priceExpiresAt)>Date.now()
+        ? card : noLivePrice(card,card.livePriceStatus||"PENDING");
     }
-    // Never compare numeric amounts in different currencies without an FX quote.
-    if (new Set(candidates.map(row => upper(row.currency || row.cheapestRateTotalCurrency, 3))).size > 1) {
-      return { card:noLivePrice(card, "CURRENCY_REVIEW") };
-    }
-    const match = candidates.sort((a,b) => Number(a.total ?? a.cheapestRateTotalAmount) - Number(b.total ?? b.cheapestRateTotalAmount))[0];
-    if (!match) return { card:noLivePrice(card, "NO_AVAILABILITY") };
-    return { card:{
-      ...card,
-      fromPrice:Number(match.total ?? match.cheapestRateTotalAmount),
-      currency:upper(match.currency || match.cheapestRateTotalCurrency, 3),
-      livePriceFound:true,
-      livePriceStatus:"AVAILABLE",
-      livePriceType:match.provider==="Nuitee" ? (isHotel ? "NUITEE_EXACT_HOTEL" : "NUITEE_DESTINATION_STAY")
-        : (isHotel ? "DUFFEL_EXACT_HOTEL" : "DUFFEL_DESTINATION_STAY"),
-      ...(match.provider==="Nuitee" ? {resolvedNuiteeHotelId:clean(match.accommodationId,180)}
-        : {resolvedDuffelAccommodationId:clean(match.accommodationId,180)}),
-      liveAccommodationName:clean(match.title || match.name, 500),
-      pricePeriod:{ checkInDate:search.checkInDate, checkOutDate:search.checkOutDate, adults:search.adults, children:search.children, rooms:search.rooms },
-      priceCheckedAt:new Date().toISOString(),
-      priceExpiresAt:match.expiresAt || null
-    }};
-  } catch (_) {
-    return { card:noLivePrice(card) };
-  }
+    const scope=batch.scopes.get(card.id)||[];
+    const match=scope.map(id=>prices.get(id)).filter(p=>p && (!p.expiresAt || Date.parse(p.expiresAt)>Date.now()))
+      .sort((a,b)=>Number(a.amount)-Number(b.amount))[0];
+    if(!match)return noLivePrice(card,scope.some(id=>failed.has(id)) || !scope.length ? "UNAVAILABLE":"NO_AVAILABILITY");
+    const nuitee=match.id.startsWith("lp");
+    return {...card,fromPrice:Number(match.amount),currency:match.currency,livePriceFound:true,livePriceStatus:"AVAILABLE",
+      livePriceType:nuitee ? (card.entityType==="HOTEL"?"NUITEE_EXACT_HOTEL":"NUITEE_DESTINATION_STAY"):"DUFFEL_EXACT_HOTEL",
+      ...(nuitee?{resolvedNuiteeHotelId:match.id}:{resolvedDuffelAccommodationId:match.id}),
+      liveAccommodationName:clean(batch.names.get(match.id),500),
+      pricePeriod:{checkInDate:search.checkInDate,checkOutDate:search.checkOutDate,adults:search.adults,children:search.children,rooms:search.rooms},
+      priceCheckedAt:match.checkedAt,priceExpiresAt:match.expiresAt};
+  });
+  return single ? {card:cards[0]} : {cards};
 }
-

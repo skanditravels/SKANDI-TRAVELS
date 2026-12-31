@@ -1,6 +1,6 @@
 import {
   searchNuiteeStays, fetchNuiteeRates, quoteNuiteeRate, getNuiteeQuote, assertNuiteeSearch,
-  verifyNuiteeGuests, verifyNuiteePayment, createNuiteeBooking, getNuiteeBooking
+  verifyNuiteeGuests, verifyNuiteePayment, refreshNuiteeQuote, createNuiteeBooking, getNuiteeBooking
 } from "backend/SKANDI_CORE/nuiteeStays";
 import { getDestinationFlowCatalogCore } from "backend/SKANDI_CORE/destinationFlow";
 import { createDestinationContent } from "public/destinationContent";
@@ -387,6 +387,7 @@ function packagePricingPayload(row, pricing) {
   if (pricing.stay) {
     payload.stayRateId = pricing.stay.rate?.rateId || pricing.stay.rate?.id || payload.stayRateId || null;
     payload.stayQuote = pricing.stay.quote;
+    if (pricing.stay.nuiteeToken) payload.staySession = pricing.stay.nuiteeToken;
   }
   return payload;
 }
@@ -1098,7 +1099,10 @@ export async function prepareBookingPaymentCore(context, input = {}) {
     const pricing = await priceAirAndPackageCart(row, services);
     const amountMinor = duffelAmountToMinor(pricing.total, pricing.currency);
     const publishableKey = await getStripePublishableKey();
-    if (pricing.stay?.quote?.provider==="Nuitee") await verifyNuiteePayment(pricing.stay.quote,row.payload.staySession,publishableKey);
+    if (pricing.stay?.quote?.provider==="Nuitee") {
+      pricing.stay = await recheckHotelCheckout(row,pricing.stay.quote,pricing.currency,amountMinor,publishableKey);
+      pricing.expiresAt = expiryMin([pricing.expiresAt,pricing.stay.quote.expiresAt]);
+    }
     const selectionSignature = services.map(service => `${service.id}:${service.quantity}`).sort().join("|");
     const intent = await createStripePaymentIntent({
       amount: amountMinor,
@@ -1685,6 +1689,13 @@ export async function saveHotelGuestsCore(context, input = {}) {
 }
 
 
+async function recheckHotelCheckout(row,quote,currency,amountMinor,publishableKey) {
+  if(row.currency!==currency || duffelAmountToMinor(row.total,currency)!==amountMinor)
+    throw bookingError("STAY_RATE_REQUIRED","The total has changed. Review your trip and select a current offer.",409);
+  await verifyNuiteePayment(quote,row.payload.staySession,publishableKey);
+  return refreshNuiteeQuote({quoteId:quote.id,nuiteeToken:row.payload.staySession});
+}
+
 export async function prepareHotelPaymentCore(context, input = {}) {
   const row = await requireOwnedCart(context, input.cartId);
   if (row.payload?.productType !== "HOTEL_ONLY") throw bookingError("INVALID_PRODUCT_TYPE", "This is not a hotel checkout.");
@@ -1698,7 +1709,8 @@ export async function prepareHotelPaymentCore(context, input = {}) {
   const quote = quoteResult.quote;
   const amountMinor = duffelAmountToMinor(quote.totalAmount, quote.totalCurrency);
   const publishableKey = await getStripePublishableKey();
-  if(quote.provider==="Nuitee") await verifyNuiteePayment(quote,row.payload.staySession,publishableKey);
+  const checked = quote.provider==="Nuitee"
+    ? await recheckHotelCheckout(row,quote,quote.totalCurrency,amountMinor,publishableKey) : null;
   const intent = await createStripePaymentIntent({
     amount: amountMinor,
     currency: quote.totalCurrency,
@@ -1709,12 +1721,13 @@ export async function prepareHotelPaymentCore(context, input = {}) {
   });
   const payload = {
     ...(row.payload || {}),
-    stayQuote: quote,
+    stayQuote: checked?.quote || quote,
+    ...(checked ? {staySession:checked.nuiteeToken} : {}),
     paymentIntentId: intent.id,
     payment: { paymentIntentId: intent.id, amount: quote.totalAmount, amountMinor, currency: quote.totalCurrency, status: intent.status, captureMethod: "manual", preparedAt: nowIso() },
     flow: { ...(row.payload?.flow || {}), currentStep: "payment" }
   };
-  const updated = await updateOwnedCart(context, row.cart_id, { status: "PaymentPending", currency: quote.totalCurrency, subtotal: decimal(quote.totalAmount), taxes: decimal(quote.taxAmount), total: decimal(quote.totalAmount), payload });
+  const updated = await updateOwnedCart(context, row.cart_id, { status: "PaymentPending", currency: quote.totalCurrency, subtotal: decimal(quote.totalAmount), taxes: decimal(quote.taxAmount), total: decimal(quote.totalAmount), ...(checked ? {expiresAt:checked.quote.expiresAt} : {}), payload });
   return { cart: toPublicCart(updated), payment: { paymentIntentId: intent.id, clientSecret: intent.client_secret, publishableKey, amount: quote.totalAmount, currency: quote.totalCurrency, status: intent.status, captureMethod: "manual" } };
 }
 

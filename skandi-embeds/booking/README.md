@@ -1,5 +1,25 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-31 · Nuitée search controls
+
+### Release dependency
+
+This update adds a database prerequisite to the release sequence below. On an approved rollout, install [the usage migration](../../supabase/migrations/20261231160034_nuitee_usage_controls.sql) after the existing Nuitée stays migration and before switching the Velo runtime. Run [the usage test](../../supabase/tests/nuitee_usage.test.sql) with `psql -v ON_ERROR_STOP=1 -f supabase/tests/nuitee_usage.test.sql` only against an empty disposable PostgreSQL database. It creates test roles. Keep the existing Wix receivers. Verify in isolation that only the server role can run `nuitee_request_v1` and that Inventory Control reads the correct environment. A missing meter stops new requests. Reservation retrieval remains available during a meter outage.
+
+### Which requests count
+
+The initial allowance is 1,000 outbound `POST /hotels/rates` requests per UTC calendar month across Home, hotel and package search, room detail, Reservations and Inventory Control combined. Each batch uses one slot. An overnight arrival or another set of dates can require a separate request. The live and sandbox counters are isolated. Rotating the API key in the same mode keeps its count. Calls from outside this integration and traffic before installation are outside the counter. Reconcile those against the supplier dashboard before enabling traffic mid-month.
+
+A short database transaction locks the environment settings and reserves a slot before sending. Failed and timed-out attempts still count. The lock is released before network I/O. The web host coalesces concurrent refreshes and room opens. Workers share pending claims and the public price cache. IDs, session-specific offers, encrypted selections and traveler details stay out of the usage tables except for exact public property IDs, prices, one-way request fingerprints and the administrator ID in the settings audit.
+
+At the cap, current cached estimates can still display. New searches and room reads stop. Prebook, checkout verification, booking, retrieval and cancellation are counted separately and remain available. Book and cancel claims are retained for 24 hours after a successful or uncertain outcome. Always reconcile ambiguous supplier responses before another attempt. The existing cart payment and reservation protections remain in place.
+
+Inventory Control → Hotels → open a property → Distribution → **Check usage** shows usage and warnings at 80% and exhaustion. System admins can set a new whole-number cap (zero pauses searches). Changes apply immediately and retain prior usage. Optional USD controls require both a conservative price per search and a monthly budget. The lower of the request cap and the calculated allowance wins. A price entered mid-month applies to all searches so far. Reducing it preserves previously reserved amounts. Leave both USD fields empty until a contractual amount is known. This is an estimate, and supplier billing can differ. See [Nuitée pricing](https://docs.nuitee.com/reference/api-pricing-usage-costs).
+
+### Checkout verification
+
+A fresh [prebook](https://docs.nuitee.com/reference/post_rates-prebook) verifies the same sealed offer before a new hotel or package payment intent and before an ALTEA purchase. A price, currency, room, board, fee, cancellation, tax or terms change requires a new selection. The server retains the replacement supplier hold without extending the original deadline. Older unverified carts must reselect a rate. Resuming an existing payment validates the payment reference and environment without creating another intent. A pending or completed booking still follows the reconciliation rules below.
+
 ## INFO / LOG · 2026-12-31 · Nuitée Connect
 
 This entry supersedes the Duffel-only hotel instructions below. Home and the existing Booking controller share `bookingFlowHost.js`. General hotel searches, new hotel channels and the hotel part of packages use [Nuitée Connect](https://docs.nuitee.com/reference/post_hotels-rates). A specific `acc_` property, older Duffel results, quotes and reservations keep their original supplier. No automatic supplier substitution occurs on an error. Flights and cars continue through Duffel.

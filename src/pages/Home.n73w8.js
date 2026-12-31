@@ -150,26 +150,21 @@ async function hydrateLiveHomePrices(html, job) {
     ...job.content.destinations.map((card, index) => ({ card, index, key:"destinations" })),
     ...job.content.hotels.map((card, index) => ({ card, index, key:"hotels" }))
   ];
-  let cursor = 0;
-  const deadline = Date.now() + 75000;
-  async function worker() {
-    while (cursor < rows.length && bootstrapJob === job) {
-      const row = rows[cursor++];
-      let card = { ...row.card, livePriceStatus:"UNAVAILABLE" };
-      if (Date.now() < deadline) {
-        try {
-          const result = await boundedRead(getHomeLivePrices({
-            recordId:row.card.id, language:job.settings.language, priceSearch:job.priceSearch
-          }), 50000);
-          if (result?.card?.id === row.card.id) card = result.card;
-        } catch (_) {}
-      }
-      if (bootstrapJob !== job) return;
-      job.content[row.key][row.index] = card;
-    }
+  let cards = [];
+  if (rows.length && bootstrapJob === job) {
+    try {
+      const result = await boundedRead(getHomeLivePrices({
+        recordIds:rows.map(row=>row.card.id), language:job.settings.language,
+        priceSearch:{...job.priceSearch,currency:job.settings.currency}
+      }),50000);
+      cards = arr(result?.cards);
+    } catch (_) { /* Preserve the catalogue without showing unverified prices. */ }
   }
-  await Promise.all(Array.from({ length:Math.min(3, rows.length) }, worker));
   if (bootstrapJob !== job) return;
+  const byId = new Map(cards.map(card=>[card.id,card]));
+  for (const row of rows) {
+    job.content[row.key][row.index] = byId.get(row.card.id) || {...row.card,livePriceStatus:"UNAVAILABLE"};
+  }
   job.complete = true;
   job.completedAt = Date.now();
   postBootstrap(html, job, "complete");
