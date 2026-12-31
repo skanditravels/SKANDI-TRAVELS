@@ -3,7 +3,7 @@ import { htmlLetterhead } from "backend/SKANDI_CORE/documentLetterhead";
 // SKANDI ALTEA Reservations — canonical SKANDI-owned booking/operations logic.
 // SKANDI Backend Base 1.0 — B-007 Reservations core.
 // Preserves the accepted R-006.9 booking, Inventory, Club, document and DCS behavior.
-// Staff ground-product persistence is owned here; provider HTTP stays in duffelGround.js.
+// Staff ground-product persistence is owned here; supplier HTTP stays in duffelGround.js and nuiteeClient.js.
 // Customer confirmed-cart -> ALTEA synchronization remains database-trigger owned.
 
 
@@ -828,11 +828,12 @@ function groundBookingTitle(type,b={}){
 }
 function groundBookingPayload(type,b={}){
   if(type==="HOTEL")return{
-    provider:"DUFFEL",reference:b.reference||"",quoteId:b.quoteId||"",
+    provider:b.provider==="Nuitee"?"NUITEE":"DUFFEL",reference:b.reference||"",quoteId:b.quoteId||"",
     checkInDate:b.checkInDate||null,checkOutDate:b.checkOutDate||null,
     paymentType:b.paymentType||"",accommodation:b.accommodation||null,
     ...(Number.isInteger(b.rooms)&&b.rooms>0?{roomCount:b.rooms}:{}),
     ...(b.boardType?{boardType:clean(b.boardType,80)}:{}),
+    ...(b.provider==="Nuitee"?{supplierBookingId:b.supplierBookingId,liveMode:b.liveMode}:{}),
     guests:arr(b.guests),cancelledAt:b.cancelledAt||null,confirmedAt:b.confirmedAt||null
   };
   return{
@@ -851,12 +852,13 @@ export async function syncDuffelGroundBookingToAlteaCore(input={}){
   const supplierReference=clean(providerBooking.id,180);
   if(!supplierReference)throw new Error("DUFFEL_GROUND_BOOKING_REQUIRED");
   const type=groundBookingType(input.componentType||input.type||input.productType);
+  const supplier=type==="HOTEL"&&providerBooking.provider==="Nuitee"?"NUITEE":"DUFFEL";
   const existing=(await select("altea_booking_components",{
-    select:"*",booking_id:qeq(bookingId),supplier:qeq("DUFFEL"),supplier_reference:qeq(supplierReference),limit:"1"
+    select:"*",booking_id:qeq(bookingId),supplier:qeq(supplier),supplier_reference:qeq(supplierReference),limit:"1"
   }))[0]||null;
   const amount=Math.max(0,Number(providerBooking.totalAmount||0));
   const body={
-    booking_id:bookingId,component_type:type,supplier:"DUFFEL",supplier_reference:supplierReference,
+    booking_id:bookingId,component_type:type,supplier,supplier_reference:supplierReference,
     title:groundBookingTitle(type,providerBooking),status:upper(providerBooking.status||"CONFIRMED",40),quantity:1,
     currency:upper(providerBooking.totalCurrency||existing?.currency||"USD",3),unit_amount:amount,total_amount:amount,
     payload:{...obj(existing?.payload),...groundBookingPayload(type,providerBooking),lastSupplierSyncAt:now()},updated_at:now()
@@ -865,7 +867,7 @@ export async function syncDuffelGroundBookingToAlteaCore(input={}){
   if(existing?.id)saved=(await patch("altea_booking_components",{id:qeq(existing.id)},body))[0]||existing;
   else saved=(await insert("altea_booking_components",body))[0]||null;
   if(!saved?.id)throw new Error("ALTEA_GROUND_SYNC_FAILED");
-  await history(bookingId,input.eventType||`DUFFEL_${type}_BOOKING_SYNCED`,{
+  await history(bookingId,input.eventType||`${supplier}_${type}_BOOKING_SYNCED`,{
     componentId:saved.id,supplierReference,eventType:input.eventType||null
   },session);
   return getAlteaBookingWorkspaceCore({bookingId});

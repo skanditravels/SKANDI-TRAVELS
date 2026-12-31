@@ -1,3 +1,4 @@
+import { getNuiteeBooking } from "backend/SKANDI_CORE/nuiteeStays";
 // /src/backend/SKANDI_CORE/customerProfile.js
 // SKANDI Backend Base 1.0 — B-011.31 customer My Profile + SKANDI Club core.
 // Owns customer-scoped profile/loyalty aggregation and booking servicing orchestration.
@@ -622,7 +623,13 @@ function findProviderId(value,prefix,depth=0) {
 }
 async function providerIds(row,components=[]) {
   const values=[row.supplier_order_id,row.amadeus_order_id,row.supplier_booking_reference,row.payload,...components.map(c=>[c.supplier_reference,c.payload])];
-  return {orderId:findProviderId(values,"ord_"),stayBookingId:findProviderId(values,"bok_"),carBookingId:findProviderId(values,"boo_")};
+  const linked=components.filter(c=>c.component_type==="HOTEL"&&c.supplier==="NUITEE")
+    .map(c=>c.supplier_reference).find(id=>/^ntb_[ls]_[A-Za-z0-9_-]+$/.test(id));
+  const nuitee=linked||(row.supplier==="NUITEE"&&/^ntb_[ls]_[A-Za-z0-9_-]+$/.test(row.supplier_order_id)?row.supplier_order_id:"");
+  return {orderId:findProviderId(values,"ord_"),stayBookingId:nuitee||findProviderId(values,"bok_"),carBookingId:findProviderId(values,"boo_")};
+}
+function getLinkedStay({bookingId}){
+  return bookingId.startsWith("ntb_") ? getNuiteeBooking({bookingId}) : getDuffelStayBookingCore({bookingId});
 }
 async function bookingBundle(context,input={},options={}) {
   const owned=await ownedBooking(context,input,options);
@@ -760,7 +767,7 @@ export async function getCustomerTravelInfoCore(context,input={}) {
       }
       return travelInfoBookedFlight(order,services);
     }).catch(()=>({status:"unavailable",segments:[]})):Promise.resolve({status:"not-linked",segments:[]}),
-    bundle.ids.stayBookingId?getDuffelStayBookingCore({bookingId:bundle.ids.stayBookingId}).then(r=>travelInfoBookedStay(r.booking)).catch(()=>({status:"unavailable"})):Promise.resolve({status:"not-linked"})
+    bundle.ids.stayBookingId?getLinkedStay({bookingId:bundle.ids.stayBookingId}).then(r=>travelInfoBookedStay(r.booking)).catch(()=>({status:"unavailable"})):Promise.resolve({status:"not-linked"})
   ]);
   const components=booking.components.filter(c=>BOOKED_COMPONENT_STATES.has(upper(c.status,60))).map(c=>({
     type:clean(c.type,60),title:clean(c.title,250),status:clean(c.status,60),
@@ -777,7 +784,7 @@ export async function getCustomerBookingDetailCore(context, input = {}) {
   const result = { air: null, stay: null, car: null, errors: [] };
   const loads = [
     ["air", bundle.ids.orderId, async id => (await getDuffelOrderCore({ orderId: id })).order],
-    ["stay", bundle.ids.stayBookingId, async id => (await getDuffelStayBookingCore({ bookingId: id })).booking],
+    ["stay", bundle.ids.stayBookingId, async id => (await getLinkedStay({ bookingId: id })).booking],
     ["car", bundle.ids.carBookingId, async id => (await getDuffelCarBookingCore({ bookingId: id })).booking]
   ];
   await Promise.all(loads.map(async ([key, id, load]) => {
@@ -873,7 +880,8 @@ export async function acceptCustomerAirlineInitiatedChangeCore(context, input = 
   const orderId = await requireAirOrder(context, input);
   return { ok: true, ...await acceptDuffelAirlineInitiatedChangeCore({ orderId, changeId: input.changeId }) };
 }
-export async function cancelCustomerStayCore(context,input={}) { const b=await bookingBundle(context,input); if(!b.ids.stayBookingId) throw fail("STAY_BOOKING_NOT_FOUND","No live hotel booking is linked to this trip.",409); return {ok:true,...await cancelDuffelStayBookingCore({bookingId:b.ids.stayBookingId})}; }
+export async function cancelCustomerStayCore(context,input={}) { const b=await bookingBundle(context,input); if(!b.ids.stayBookingId) throw fail("STAY_BOOKING_NOT_FOUND","No live hotel booking is linked to this trip.",409); if(b.ids.stayBookingId.startsWith("ntb_"))throw fail("STAY_REVIEW_REQUIRED","Contact SKANDI to review the cancellation fee and refund before cancelling this hotel.",409);
+  return {ok:true,...await cancelDuffelStayBookingCore({bookingId:b.ids.stayBookingId})}; }
 export async function cancelCustomerCarCore(context,input={}) { const b=await bookingBundle(context,input); if(!b.ids.carBookingId) throw fail("CAR_BOOKING_NOT_FOUND","No live car booking is linked to this trip.",409); return {ok:true,...await cancelDuffelCarBookingCore({bookingId:b.ids.carBookingId})}; }
 
 export async function getCustomerDocumentCore(context,input={}) {

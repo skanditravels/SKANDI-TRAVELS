@@ -1,5 +1,9 @@
 # home
 
+## INFO / LOG · 2026-12-31 · Nuitée Connect
+
+The live price request includes market currency and language. Home and the embedded checkout share the existing placement and receiver. Hotel-only and package results use the [current hotel supplier flow](../booking/README.md). An active Nuitée hotel channel takes precedence over the older direct accommodation mapping. Card copy describes live hotel prices without assuming a particular supplier.
+
 ## INFO / LOG · 2026-12-30 · Checkout on Home
 
 The public search, offers, traveler details, review, payment, confirmation and documents now use the same Home receiver. The hero stays mounted and is hidden while the customer is in checkout. Closing checkout removes the checkout DOM and restores the search. The bridge uses a new channel per journey, with a bounded ready handshake and no redirection for a Home search.

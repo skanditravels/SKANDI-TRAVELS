@@ -506,6 +506,9 @@
     "YOUR PACKING LIST": ["DIN FÖRPACKNINGSLISTA","DIN PAKKELISTE","DIN EMBALLAGELISTE","PAKKAUSLISTASI."]
   },
   "booking": {
+    "Lead guest nationality": ["Huvudgästens medborgarskap","Hovedgjestens statsborgerskap","Hovedgæstens statsborgerskab","Päävieraan kansalaisuus"],
+    "Update hotel rates": ["Uppdatera hotellpriser","Oppdater hotellpriser","Opdater hotelpriser","Päivitä hotellihinnat"],
+    "Non-refundable": ["Ej återbetalningsbart","Kan ikke refunderes","Kan ikke refunderes","Ei palautusoikeutta"],
     "+ hotel": ["+ hotell","+ hotel","+ hotel","+ hotelli"],
     "1 stop": ["1 stopp","1 stopp","1 stop","1 pysähdys"],
     "2+ stops": ["2+ stopp","2+ stopp","2 + stop","2+-pysäkki"],

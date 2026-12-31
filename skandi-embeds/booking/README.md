@@ -1,5 +1,28 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-31 · Nuitée Connect
+
+This entry supersedes the Duffel-only hotel instructions below. Home and the existing Booking controller share `bookingFlowHost.js`. General hotel searches, new hotel channels and the hotel part of packages use [Nuitée Connect](https://docs.nuitee.com/reference/post_hotels-rates). A specific `acc_` property, older Duffel results, quotes and reservations keep their original supplier. No automatic supplier substitution occurs on an error. Flights and cars continue through Duffel.
+
+### Release sequence
+
+1. Confirm this account has access to the Connect v3 hotel API and agency settlement. In an isolated Wix test site set `NUITEE_API_KEY` in Secrets Manager to the account's own sandbox key. Keep the existing `BOOKING_PAYLOAD_KEY` stable. Use Stripe test mode and Duffel test flights. A sandbox booking uses the supplier's simulated `ACC_CREDIT_CARD` payment method. Never put credentials in a receiver, GitHub or a browser.
+2. After separate database approval, compare the current confirmed-cart trigger with migration `20261209233000`. Test and install [20261231160000_nuitee_stays.sql](../../supabase/migrations/20261231160000_nuitee_stays.sql) before taking bookings. It preserves the existing trigger binding and records the hotel supplier independently of the package flight. It changes no historical bookings. Run [the synthetic SQL test](../../supabase/tests/nuitee_stays.test.sql) only in an empty disposable database.
+3. Deploy the matched Velo runtime after the normal branch review and builder workflow. Keep existing Home, Booking, Inventory Control and Reservations receivers. In Inventory Control, save a verified active **Nuitée** property channel with the exact Connect `lp…` ID for each SKANDI hotel to link. Check one published property, its availability and cancellation terms, an overnight package, the same guest mix with a different nationality and a failed authorization. Check the supplier dashboard, Stripe test capture and ALTEA for a single matching reservation. Explicitly check cancellation and subsequent reconciliation in the isolated environment.
+4. For an approved production rollout set `NUITEE_API_KEY` to the production key and `NUITEE_PAYMENT_METHOD` to the exact method contracted for the agency (`WALLET`, `CREDIT` or `ACC_CREDIT_CARD`). Missing configuration stops booking. Match Stripe live mode and live flights. Verify hotel search and prebook before enabling real purchases. No live reservation is part of the automated tests.
+
+### Selection and recovery
+
+The server submits dates, location or exact property ID, market currency, lead guest nationality and one occupancy per room. Travelers can change the nationality on the results page. Adults are distributed across rooms before children and infants. Multiple rooms require a named adult lead in each. Published SKANDI content matches by exact property ID. Keep guest reviews separate from star ratings.
+
+The [rate lookup](https://docs.nuitee.com/reference/post_hotels-rates) uses one search session through the room picker. Search selections expire locally after 20 minutes and room selections after 15. [Prebook](https://docs.nuitee.com/reference/post_rates-prebook) rechecks the entire party and total, room, meal plan, cancellation conditions and property charges. A 15-minute local ceiling also applies to a prebook, subject to earlier supplier expiry. These are selection limits, never guaranteed availability. Unsupported package-only, membership-required and property-pay-only rates are excluded. The hotel and flight amounts must have the same currency before a package can be sold. No exchange rate is assumed.
+
+`nuiteeClient.js` owns credentials, endpoints and error handling. `nuiteeStays.js` signs and encrypts selections with the existing booking security service. The browser never chooses a settlement method or supplier price. Stripe authorizes the traveler amount first. [Booking](https://docs.nuitee.com/reference/post_rates-book) sends the guest leads, contact details and a stable client reference to Nuitée. Stripe capture follows supplier confirmation. Excluded property charges stay outside the online amount.
+
+For a timeout, duplicate reference, unexpected reply, failed capture or incomplete package, verify the existing reservation and authorization before any new purchase. Look up the client reference `SK-<cart UUID>` for website orders. Staff orders use `SK-A-<rate selection suffix>`. In local IDs, `ntb_s_` and `ntb_l_` distinguish sandbox and live records. Use the value after the prefix for the supplier lookup. Customer cancellation requests go to support for fee and refund review. The linked staff cancellation operation requires an unexpired free window and leaves refund settlement for review.
+
+Run `node --test tests/nuitee-booking.test.mjs tests/booking-guest.test.mjs` for the isolated API, authorization and frame tests. These simulate provider and payment responses. They do not certify account entitlements or a Wix publication.
+
 ## INFO / LOG · 2026-12-30 · Checkout on Home
 
 This supersedes the standalone customer journey described below. New journey URLs use the Home path with a public cart or search reference and a step hint. Server checks still own access and determine the allowed step. A cart token stays in session storage. The Explore handoff no longer adds it to the query string.

@@ -200,10 +200,12 @@ function customerPath(records, record) {
   return ({PACKAGE:SITE_MAP.packages,GUIDED_TOUR:SITE_MAP.tours,ACTIVITY:SITE_MAP.activities,TRANSFER:SITE_MAP.transfers,CAR_RENTAL:SITE_MAP.carRental})[record.entityType] || SITE_MAP.destinations;
 }
 
+const homeStayMapping = createDestinationContent(()=>[]).stayMapping;
 function card(records, record, language = "EN") {
   const loc = localized(record, language);
   const details = obj(record.details);
   const commercial = obj(record.commercial);
+  const mappedStay = record.entityType==="HOTEL" ? homeStayMapping(record) : "";
   const airport = airportFor(records, record);
   const airportDetails = obj(airport?.details);
   const latitude = coordinate(details.latitude ?? details.lat, -90, 90);
@@ -232,7 +234,8 @@ function card(records, record, language = "EN") {
     collectionTier:record.entityType==="HOTEL"?clean(record.catalogTier,40):"",
     starRating:record.entityType==="HOTEL"&&num(details.officialStarRating)>=1&&num(details.officialStarRating)<=5?num(details.officialStarRating):null,
     bookingDeadline:clean(commercial.bookingDeadline||details.bookingDeadline||commercial.validTo||details.validTo,80),
-    duffelAccommodationId: clean(details.providerAccommodationId || details.duffelAccommodationId || details.duffel_accommodation_id || commercial.duffelAccommodationId, 180),
+    nuiteeHotelId: mappedStay.startsWith("lp") ? mappedStay : "",
+    duffelAccommodationId: mappedStay.startsWith("acc_") ? mappedStay : "",
     priceLookup: {
       latitude: Number.isFinite(latitude) ? latitude : undefined,
       longitude: Number.isFinite(longitude) ? longitude : undefined,
@@ -1047,7 +1050,7 @@ function priceSearch(input = {}) {
   if (childAges.some(age => !Number.isInteger(Number(age)) || Number(age) < 0 || Number(age) > 17)) {
     throw new Error("Invalid Home price guest ages.");
   }
-  return { checkInDate, checkOutDate, adults, children:childAges.length, childAges:childAges.map(Number), rooms:bounded(input.rooms ?? 1, 1, 1, adults) };
+  return { currency:upper(input.currency,3)||"USD", language:upper(input.language,2), checkInDate, checkOutDate, adults, children:childAges.length, childAges:childAges.map(Number), rooms:bounded(input.rooms ?? 1, 1, 1, adults) };
 }
 function noLivePrice(card, status = "UNAVAILABLE") {
   return { ...card, fromPrice:null, currency:"", livePriceFound:false, livePriceStatus:status };
@@ -1073,7 +1076,7 @@ export async function getHomeLivePricesCore(input = {}) {
   }
   const search = priceSearch(obj(input.priceSearch));
   try {
-    const exactId = clean(card.duffelAccommodationId, 180);
+    const exactId = clean(card.nuiteeHotelId || card.duffelAccommodationId, 180);
     const isHotel = card.entityType === "HOTEL";
     const result = await searchLiveStaysCore({
       ...search,
@@ -1099,8 +1102,10 @@ export async function getHomeLivePricesCore(input = {}) {
       currency:upper(match.currency || match.cheapestRateTotalCurrency, 3),
       livePriceFound:true,
       livePriceStatus:"AVAILABLE",
-      livePriceType:isHotel ? "DUFFEL_EXACT_HOTEL" : "DUFFEL_DESTINATION_STAY",
-      resolvedDuffelAccommodationId:clean(match.accommodationId, 180),
+      livePriceType:match.provider==="Nuitee" ? (isHotel ? "NUITEE_EXACT_HOTEL" : "NUITEE_DESTINATION_STAY")
+        : (isHotel ? "DUFFEL_EXACT_HOTEL" : "DUFFEL_DESTINATION_STAY"),
+      ...(match.provider==="Nuitee" ? {resolvedNuiteeHotelId:clean(match.accommodationId,180)}
+        : {resolvedDuffelAccommodationId:clean(match.accommodationId,180)}),
       liveAccommodationName:clean(match.title || match.name, 500),
       pricePeriod:{ checkInDate:search.checkInDate, checkOutDate:search.checkOutDate, adults:search.adults, children:search.children, rooms:search.rooms },
       priceCheckedAt:new Date().toISOString(),

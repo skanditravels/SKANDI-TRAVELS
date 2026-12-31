@@ -22,6 +22,7 @@ import { requiredPublicationFields, inventoryInputOrigin, inventoryInputFields }
 import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings, validateHotelAllotmentDraft } from "backend/SKANDI_CORE/hotelRatePlans";
 import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState, inventoryDepartureInstant } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { searchNuiteeStays, fetchNuiteeRates, quoteNuiteeRate } from "backend/SKANDI_CORE/nuiteeStays";
 import { searchDuffelStaysCore, fetchDuffelStayRatesCore, quoteDuffelStayCore } from "backend/SKANDI_CORE/duffelGround";
 import { projectInventoryTravelInfoPreview } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -2138,7 +2139,9 @@ async function readHotelSupplierAvailability(input){
   if(!snapshot.primary||snapshot.primary.entity_type!=="HOTEL"||snapshot.primary.status==="ARCHIVED")throw new Error("INVENTORY_RECORD_NOT_FOUND");
   if(input.bundleRevision!==inventoryBundleRevision(snapshot))throw inventoryConcurrentEdit();
   const channels=array(snapshot.primary.details?.channels).filter(row=>row?.id===channelId);
-  if(channels.length!==1||channels[0].active===false||channels[0].provider!=="DUFFEL"||!/^acc_[A-Za-z0-9_]+$/.test(channels[0].propId||""))
+  const nuitee=channels[0]?.provider==="NUITEE";
+  if(channels.length!==1||channels[0].active===false||(nuitee ? !/^lp[a-z0-9]{1,64}$/.test(channels[0].propId||"") :
+    channels[0].provider!=="DUFFEL"||!/^acc_[A-Za-z0-9_]+$/.test(channels[0].propId||"")))
     throw new Error("Choose a saved active supplier property channel with a valid accommodation identifier.");
   const checkInDate=input.checkInDate,checkOutDate=input.checkOutDate;
   const validDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T00:00:00Z"))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
@@ -2148,10 +2151,12 @@ async function readHotelSupplierAvailability(input){
   if(!Number.isSafeInteger(adults)||adults<1||adults>18||!Array.isArray(childAges)||childAges.some(age=>!Number.isSafeInteger(age)||age<0||age>17)||adults+childAges.length>18)
     throw new Error("Enter valid guest counts and ages (maximum 18 guests).");
   const guests=[...Array.from({length:adults},()=>({type:"adult"})),...childAges.map(age=>({type:"child",age}))];
-  return {accommodationId:channels[0].propId,checkInDate,checkOutDate,rooms:1,guests};
+  const guestNationality=String(input.guestNationality||"").trim().toUpperCase();
+  if(nuitee&&!/^[A-Z]{2}$/.test(guestNationality))throw new Error("Enter the two-letter lead guest nationality.");
+  return {accommodationId:channels[0].propId,checkInDate,checkOutDate,rooms:1,guests,...(nuitee?{guestNationality}:{})};
 }
 function assertHotelSupplierResult(result,criteria){
-  if(!result||result.accommodationId!==criteria.accommodationId||result.checkInDate!==criteria.checkInDate||
+  if(!result||(criteria.guestNationality&&result.guestNationality!==criteria.guestNationality)||result.accommodationId!==criteria.accommodationId||result.checkInDate!==criteria.checkInDate||
      result.checkOutDate!==criteria.checkOutDate||result.rooms!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RESULT_MISMATCH");
   const signature=guests=>array(guests).map(g=>g?.type==="adult"?"adult":g?.type==="child"&&Number.isSafeInteger(g.age)?"child:"+g.age:"unknown").sort().join(",");
   if(signature(result.guests)!==signature(criteria.guests))throw new Error("INVENTORY_HOTEL_SUPPLIER_GUESTS_MISMATCH");
@@ -2165,14 +2170,16 @@ function hotelSupplierRateProjection(rate){
 export async function getInventoryHotelSupplierRatesCore(input={}){
   await requireInventoryAccess();
   const criteria=await readHotelSupplierAvailability(input);
-  const search=await searchDuffelStaysCore({...criteria,fetchRates:false});
+  const nuitee=criteria.accommodationId.startsWith("lp");
+  const search=nuitee?await searchNuiteeStays(criteria):await searchDuffelStaysCore({...criteria,fetchRates:false});
   const matches=array(search.items).filter(row=>row.accommodationId===criteria.accommodationId);
   if(!matches.length)return {ok:true,state:"NO_RESULTS",rates:[],checkedAt:now()};
   if(matches.length!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RESULT_AMBIGUOUS");
   assertHotelSupplierResult(matches[0],criteria);
-  const result=await fetchDuffelStayRatesCore({searchResultId:matches[0].id});
+  const result=nuitee?await fetchNuiteeRates({searchResultId:matches[0].id,nuiteeToken:matches[0].nuiteeToken}):await fetchDuffelStayRatesCore({searchResultId:matches[0].id});
   assertHotelSupplierResult(result.accommodation,criteria);
-  const rates=array(result.rates).filter(rate=>/^rat_[A-Za-z0-9_]+$/.test(rate.rateId||rate.id||"")).map(hotelSupplierRateProjection);
+  const rates=array(result.rates).filter(rate=>(nuitee?/^ntr_[a-f0-9]{32}$/:/^rat_[A-Za-z0-9_]+$/).test(rate.rateId||rate.id||""))
+    .map(rate=>({...hotelSupplierRateProjection(rate),...(nuitee?{nuiteeToken:rate.nuiteeToken}:{})}));
   return {ok:true,state:rates.length?"RATES_RETURNED":"NO_RESULTS",searchResultId:matches[0].id,
     rates:rates.slice(0,100),truncated:rates.length>100,checkedAt:now()};
 }
@@ -2180,12 +2187,20 @@ export async function getInventoryHotelSupplierQuoteCore(input={}){
   await requireInventoryAccess();
   const criteria=await readHotelSupplierAvailability(input);
   const searchResultId=clean(input.searchResultId,220),rateId=clean(input.rateId,220);
-  if(!/^srr_[A-Za-z0-9_]+$/.test(searchResultId)||!/^rat_[A-Za-z0-9_]+$/.test(rateId))throw new Error("INVENTORY_HOTEL_SUPPLIER_RATE_INVALID");
-  const result=await fetchDuffelStayRatesCore({searchResultId});
-  assertHotelSupplierResult(result.accommodation,criteria);
-  const matches=array(result.rates).filter(rate=>(rate.rateId||rate.id)===rateId);
-  if(matches.length!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RATE_UNAVAILABLE");
-  const {quote}=await quoteDuffelStayCore({rateId});
+  let quote,matches;
+  if(criteria.accommodationId.startsWith("lp")){
+    if(!/^nts_[a-f0-9]{32}$/.test(searchResultId)||!/^ntr_[a-f0-9]{32}$/.test(rateId))throw new Error("INVENTORY_HOTEL_SUPPLIER_RATE_INVALID");
+    const out=await quoteNuiteeRate({searchResultId,rateId,nuiteeToken:input.nuiteeToken});
+    quote=out.quote;
+    matches=[out.rate];
+  }else{
+    if(!/^srr_[A-Za-z0-9_]+$/.test(searchResultId)||!/^rat_[A-Za-z0-9_]+$/.test(rateId))throw new Error("INVENTORY_HOTEL_SUPPLIER_RATE_INVALID");
+    const result=await fetchDuffelStayRatesCore({searchResultId});
+    assertHotelSupplierResult(result.accommodation,criteria);
+    matches=array(result.rates).filter(rate=>(rate.rateId||rate.id)===rateId);
+    if(matches.length!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RATE_UNAVAILABLE");
+    ({quote}=await quoteDuffelStayCore({rateId}));
+  }
   if(!quote?.id)throw new Error("INVENTORY_HOTEL_SUPPLIER_QUOTE_UNCONFIRMED");
   assertHotelSupplierResult({...quote,accommodationId:quote.accommodation?.id},criteria);
   const amount=quote.totalAmount,currency=quote.totalCurrency;

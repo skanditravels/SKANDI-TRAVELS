@@ -187,8 +187,8 @@ export function bindDestinationFlow($w, entry = "index", {embedId="",sources=[],
     if(hotelOnly){const d=scope?.details||{},lat=d.latitude,lon=d.longitude;if(lat!==null&&lat!==undefined&&lat!==""&&lon!==null&&lon!==undefined&&lon!==""&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180)search.location={latitude:Number(lat),longitude:Number(lon),label:scope.name};}
     if(kind==="hotel") {
       if(embedId&&c.hotelId&&p.hotelId&&c.hotelId!==p.hotelId)throw fail("HOTEL_NOT_FOUND","Select a published hotel.");
-      const d=scope.details||{},id=clean(d.duffelAccommodationId||d.providerAccommodationId,180);
-      if(!/^acc_[a-z0-9]+$/i.test(id))throw fail("HOTEL_MAPPING_REQUIRED","Booking not available.");
+      const id=content.stayMapping(scope);
+      if(!id)throw fail("HOTEL_MAPPING_REQUIRED","Booking not available.");
       search.accommodationId=id;
       if(embedId&&raw.addFlights===true) {
         const origin=content.airportDirectory().find(a=>a.iata===raw.originIata);

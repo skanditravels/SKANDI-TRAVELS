@@ -609,7 +609,7 @@ test('packages match check-in after an overnight flight, currency, room identity
 test('normalized Home searches pass Duffel-format offers through the live adapters, Wix host and booking frame',async t=>{
   const {JSDOM}=require('jsdom');
   const plus=days=>new Date(Date.now()+days*86400000).toISOString().slice(0,10);
-  const search={...holidaySearch,departureDate:plus(60),returnDate:plus(67),destinationIata:'ARN',
+  const search={...holidaySearch,departureDate:plus(60),returnDate:plus(67),destinationIata:'ARN',accommodationId:'acc_test',
     guests:[{type:'adult'},{type:'adult'}],location:{latitude:59.33,longitude:18.06,iata:'ARN'}};
   const slice=(from,to,depart,land)=>({
     origin:{iata_code:from},destination:{iata_code:to},segments:[{
@@ -688,7 +688,7 @@ test('denied room search offers scoped public profiles and a new flight search w
     getPublishedAirlineBrandsCore:async()=>new Map(),getPublicAirlineRecommendationTiersCore:async()=>[],
     toDuffelOfferSearch:()=>({coreRequest:{},searchContext:{}}),mapOfferForHome:x=>x,
     searchDuffelOffersCore:async()=>{flights++;return {offers:[{...holidayFlight('off_live',400),totalAmount:'400',totalCurrency:'USD'}]}},
-    searchDuffelStaysCore:async()=>{stays++;throw Object.assign(new Error('private detail'),{provider:'Duffel',status:403,code:'INSUFFICIENT_PERMISSIONS'})}
+    searchNuiteeStays:async()=>{stays++;throw Object.assign(new Error('private detail'),{provider:'Nuitee',status:403,code:'NUITEE_UNAUTHORIZED'})}
   },['searchUnifiedOffersCore']);
   const page=await hostHarness({},new Map(),{searchUnifiedOffers:api.searchUnifiedOffersCore,
     beginGuestBookingSession:async()=>{carts++}});
@@ -698,7 +698,7 @@ test('denied room search offers scoped public profiles and a new flight search w
   await page.host.startSearch(new URL(path,'https://example.test').searchParams.get('searchId'));
   await command('BOOKING_OFFER_READY');
   const result=page.messages.at(-1).payload;
-  assert.equal(result.errors[0].code,'DUFFEL_HTTP_403');
+  assert.equal(result.errors[0].code,'NUITEE_UNAUTHORIZED');
   assert.equal(stays,1);
   assert.equal(result.items.length,0);
   assert.equal(result.standalone.flightOnly.amount,400);
@@ -819,6 +819,13 @@ test('mobile package UI compares three stays, ignores stale rooms, updates total
   post('BOOKING_SEARCH_RESULTS',data);
   assert.deepEqual(errors,[]);
   assert.equal(doc.querySelectorAll('.bk-card').length,4);
+  const country=doc.querySelector('.active-view #bk-nationality');
+  assert.equal(country.value,'US');
+  country.value='SE';
+  doc.querySelector('.active-view [data-action="rate-nationality"]').click();
+  assert.equal(sent.at(-1).guestNationality,'SE');
+  post('BOOKING_SEARCH_RESULTS',{...data,search:{...data.search,guestNationality:'SE'}});
+  assert.equal(doc.querySelector('.active-view #bk-nationality').value,'SE');
   assert.equal(doc.querySelectorAll('.active-view .flow-step').length,5);
   for(let i=0;i<3;i++)doc.querySelectorAll('[data-bk="compare"]')[i].click();
   assert.equal(doc.querySelectorAll('[data-bk="compare"]')[3].disabled,true);
@@ -846,4 +853,34 @@ test('mobile package UI compares three stays, ignores stale rooms, updates total
   post('BOOKING_REVIEW_LOADED',{cart:{...cart,flow:{journey:2}},editable:true});
   doc.querySelector('[data-action="bk-pay"]').click();assert.equal(sent.at(-1).type,'BOOKING_REVIEW_ACCEPT');
   assert.deepEqual(errors,[]);
+});
+
+test('Wix host keeps Nuitée selections private and binds the chosen room to the original package',async()=>{
+  const data=holidayFixture(), selected=[],searches=[];
+  const hotel=data.items[0],searchResultId="nts_"+"a".repeat(32),rateId="ntr_"+"b".repeat(32);
+  hotel.staySearchResultId=searchResultId;
+  Object.assign(hotel.stay,{id:searchResultId,staySearchResultId:searchResultId,provider:"Nuitee",
+    nuiteeToken:{ciphertext:"search-only"}});
+  const page=await hostHarness({},new Map(),{
+    searchUnifiedOffers:async({search})=>{searches.push(search);return data},
+    fetchStayRates:async input=>{
+      assert.equal(input.searchResultId,searchResultId);
+      assert.equal(input.nuiteeToken.ciphertext,'search-only');
+      return {searchResultId,rates:[{...availableRates()[1],rateId,id:rateId,nuiteeToken:{ciphertext:'selected-rate'}}]};
+    },
+    createBookingCartFromOffer:async({offer})=>{selected.push(offer);return {cartId:'cart-1',cartToken:'a'.repeat(64)}}
+  });
+  const command=(type,extra={})=>page.host.handleMessage({source:'SKANDI_BOOKING_OFFER',type,...extra});
+  const path=page.planning.startBookingSearch(holidaySearch,'HOME');
+  await page.host.startSearch(new URL(path,'https://example.test').searchParams.get('searchId'));
+  await command('BOOKING_OFFER_READY');
+  assert.doesNotMatch(JSON.stringify(page.messages),/search-only/);
+  await command('BOOKING_SEARCH_REFRESH',{guestNationality:'NO'});
+  assert.equal(searches.at(-1).guestNationality,'NO');
+  await command('BOOKING_ROOMS_REQUEST',{offerId:hotel.id,requestId:'2'});
+  assert.equal(page.messages.at(-1).payload.rates[0].id,rateId);
+  assert.doesNotMatch(JSON.stringify(page.messages),/selected-rate/);
+  await command('BOOKING_SEARCH_SELECT',{offerId:hotel.id,rateId,flightId:'off_later',nuiteeToken:{ciphertext:'forged'}});
+  assert.equal(selected[0].nuiteeToken.ciphertext,'selected-rate');
+  assert.equal(selected[0].price.amount,1110);
 });

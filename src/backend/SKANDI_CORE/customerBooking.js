@@ -1,3 +1,7 @@
+import {
+  searchNuiteeStays, fetchNuiteeRates, quoteNuiteeRate, getNuiteeQuote, assertNuiteeSearch,
+  verifyNuiteeGuests, verifyNuiteePayment, createNuiteeBooking, getNuiteeBooking
+} from "backend/SKANDI_CORE/nuiteeStays";
 import { getDestinationFlowCatalogCore } from "backend/SKANDI_CORE/destinationFlow";
 import { createDestinationContent } from "public/destinationContent";
 import { confirmationDownload } from "backend/SKANDI_CORE/bookingDocuments";
@@ -114,7 +118,7 @@ function publicFlightItems(result = {}, search = {}) {
 function publicStayItems(result = {}, search = {}) {
   return arr(result.items).map(item => ({
     ...item,
-    source: "duffel",
+    source: item.provider === "Nuitee" ? "nuitee" : "duffel",
     sourceLabel: "Live hotel",
     itemType: "hotel",
     tripType: text(search.tripType || "hotelOnly", 40),
@@ -309,7 +313,11 @@ function stayWithRoom(quote, rate) {
     throw bookingError("STAY_QUOTE_REQUIRED", "This room no longer has a valid price. Choose another rate.");
   return { ...quote, room: { name: rate?.roomName, board: rate?.boardType, photos: arr(rate?.roomPhotos).slice(0, 4) } };
 }
-async function quotedRoom(searchResultId, rateId) {
+async function quotedRoom(searchResultId, rateId, nuiteeToken) {
+  if (String(searchResultId).startsWith("nts_")) {
+    if (!/^ntr_[a-f0-9]{32}$/.test(rateId)) throw bookingError("STAY_RATE_REQUIRED", "Select an available room.");
+    return quoteNuiteeRate({searchResultId,rateId,nuiteeToken});
+  }
   const selection = await quoteStaySearchResult(searchResultId, rateId);
   return { ...selection, quote: stayWithRoom(selection.quote, selection.rate) };
 }
@@ -324,6 +332,18 @@ async function quoteStaySearchResult(searchResultId, preferredRateId = "") {
   if (!quoteResult?.quote?.id) throw bookingError("STAY_QUOTE_REQUIRED", "The hotel quote could not be created.");
   return { quote: quoteResult.quote, rate, accommodation: ratesResult.accommodation || null };
 }
+function loadStayQuote(payload) {
+  const quoteId=payload.stayQuote?.id;
+  return payload.stayQuote?.provider==="Nuitee"
+    ? getNuiteeQuote({quoteId,nuiteeToken:payload.staySession})
+    : getDuffelStayQuoteCore({quoteId});
+}
+function reserveStay(row, intent, input) {
+  const quote=row.payload.stayQuote;
+  if (quote?.provider!=="Nuitee") return createDuffelStayBookingCore(input);
+  return createNuiteeBooking({...input,nuiteeToken:row.payload.staySession,
+    stripeLive:intent.livemode,authorizedCurrency:row.currency,stayAmount:quote.totalAmount});
+}
 async function priceAirAndPackageCart(row, services = []) {
   const offerId = airOfferIdForCart(row);
   if (!/^off_[A-Za-z0-9_]+$/.test(offerId)) throw bookingError("INVALID_OFFER_ID", "The selected flight offer is invalid.");
@@ -336,7 +356,11 @@ async function priceAirAndPackageCart(row, services = []) {
   if (isPackageCart(row)) {
     const searchResultId = text(row.payload?.staySearchResultId, 180);
     if (!searchResultId) throw bookingError("STAY_SEARCH_RESULT_REQUIRED", "The hotel portion of this package is missing.");
-    stay = await quotedRoom(searchResultId, row.payload?.stayRateId);
+    stay = row.payload.stayQuote?.provider==="Nuitee"
+      ? await loadStayQuote(row.payload)
+      : await quotedRoom(searchResultId, row.payload?.stayRateId);
+    if (stay.quote.provider==="Nuitee" && air.offer.liveMode!==stay.quote.liveMode)
+      throw bookingError("PACKAGE_MODE_MISMATCH","The hotel and flight environments must match.");
     validatePackageDates(air.offer, stay.quote);
     const stayCurrency = upper(stay.quote.totalCurrency, 3);
     if (stayCurrency !== currency) throw bookingError("PACKAGE_CURRENCY_MISMATCH", "The flight and hotel are no longer available in the same currency.");
@@ -366,8 +390,9 @@ function packagePricingPayload(row, pricing) {
   }
   return payload;
 }
-function stayGuestsFromPassengers(passengers = []) {
+function stayGuestsFromPassengers(passengers = [],nuitee=false) {
   return arr(passengers).map(passenger => ({
+    ...(nuitee ? {type:passenger.type||passenger.paxType,bornOn:passenger.bornOn,nationality:passenger.nationality} : {}),
     givenName: text(passenger.givenName, 80),
     familyName: text(passenger.familyName, 80)
   })).filter(guest => guest.givenName && guest.familyName);
@@ -544,7 +569,7 @@ export async function searchUnifiedOffersCore(input = {}) {
     return {
       items,
       errors,
-      provider: "Duffel",
+      provider: stays.some(item=>item.provider==="Nuitee") ? "SKANDI" : "Duffel",
       generatedAt: nowIso(),
       tripType,
       packageFlights: packageChoices(flights, items),
@@ -594,7 +619,7 @@ export async function searchUnifiedOffersCore(input = {}) {
 
 
   const hotelDirectory = tripType === "hotelOnly" && !items.length && errors.length ? await browseHotels(search) : [];
-  return { items: tripType === "hotelOnly" ? await decorateStays(items, search) : items, hotelDirectory, errors, recommendation, provider: "Duffel", generatedAt: nowIso(), tripType };
+  return { items: tripType === "hotelOnly" ? await decorateStays(items, search) : items, hotelDirectory, errors, recommendation, provider: items[0]?.provider || (tripType==="hotelOnly" && !search.accommodationId ? "Nuitee" : "Duffel"), generatedAt: nowIso(), tripType };
 }
 
 
@@ -616,9 +641,13 @@ export async function createBookingCartFromOfferCore(context = null, input = {})
   }
   if (type.includes("HOTEL") || offer.accommodationId || offer.staySearchResultId) {
     if (offer.staySearchResultId && offer.rateId) {
-      const stay = await quotedRoom(offer.staySearchResultId, offer.rateId);
+      const stay = await quotedRoom(offer.staySearchResultId, offer.rateId, offer.nuiteeToken);
+      if (stay.nuiteeToken) {
+        return createHotelCartCore(context,{...search,tripType:"hotelOnly",quoteId:stay.quote.id,nuiteeToken:stay.nuiteeToken});
+      }
       return createHotelCartCore(context, { ...search, quoteId: stay.quote.id }, stay.rate);
     }
+    if (String(offer.staySearchResultId).startsWith("nts_")) throw bookingError("STAY_RATE_REQUIRED","Select an available room.");
     let quoteId = text(offer.quoteId, 180);
     if (!quoteId) {
       let rateId = text(offer.rateId, 180);
@@ -655,9 +684,9 @@ export async function createPackageCartCore(context, input = {}) {
   const flightOfferId = text(offer.flightOfferId || offer.flight?.id || offer.flight?.offerId, 180);
   const staySearchResultId = text(offer.staySearchResultId || offer.stay?.staySearchResultId || offer.stay?.id, 180);
   if (!/^off_[A-Za-z0-9_]+$/.test(flightOfferId)) throw bookingError("INVALID_OFFER_ID", "The package flight offer is invalid.");
-  if (!/^srr_[A-Za-z0-9_]+$/.test(staySearchResultId)) throw bookingError("STAY_SEARCH_RESULT_REQUIRED", "The package hotel result is invalid.");
+  if (!/^(?:srr_[A-Za-z0-9_]+|nts_[a-f0-9]{32})$/.test(staySearchResultId)) throw bookingError("STAY_SEARCH_RESULT_REQUIRED", "The package hotel result is invalid.");
   const preferredRate = text(offer.stayRateId || offer.stay?.rateId, 180);
-  if (preferredRate && !/^rat_[A-Za-z0-9_]+$/.test(preferredRate)) throw bookingError("STAY_RATE_REQUIRED", "Select a valid hotel rate.");
+  if (staySearchResultId.startsWith("nts_") ? !/^ntr_[a-f0-9]{32}$/.test(preferredRate) : preferredRate && !/^rat_[A-Za-z0-9_]+$/.test(preferredRate)) throw bookingError("STAY_RATE_REQUIRED", "Select a valid hotel rate.");
   const selectionId = packageSelectionId(flightOfferId, staySearchResultId, preferredRate);
   const existing = await getOwnedCartByOffer(context, selectionId);
   if (existing?.cart_id && existing.status !== "Confirmed") {
@@ -668,10 +697,15 @@ export async function createPackageCartCore(context, input = {}) {
   const normalized = toDuffelOfferSearch(search);
   const [airResult, stay] = await Promise.all([
     refreshDuffelOfferCore({ offerId: flightOfferId }),
-    quotedRoom(staySearchResultId, preferredRate)
+    quotedRoom(staySearchResultId, preferredRate, offer.nuiteeToken)
   ]);
   assertOfferMatchesSearch(airResult.offer, normalized.searchContext);
   validatePackageDates(airResult.offer, stay.quote);
+  if (stay.nuiteeToken) {
+    assertNuiteeSearch(stay.quote,search);
+    if (airResult.offer.liveMode!==stay.quote.liveMode)
+      throw bookingError("PACKAGE_MODE_MISMATCH","The hotel and flight environments must match.");
+  }
   const selectedOffer = mapOfferForCart(airResult.offer);
   const airCurrency = upper(airResult.offer.totalCurrency, 3);
   const stayCurrency = upper(stay.quote.totalCurrency, 3);
@@ -688,6 +722,7 @@ export async function createPackageCartCore(context, input = {}) {
     selectedOffer,
     flightOfferId,
     staySearchResultId,
+    ...(stay.nuiteeToken ? {stayProvider:"Nuitee",staySession:stay.nuiteeToken} : {}),
     stayRateId: stay.rate?.rateId || stay.rate?.id || null,
     stayQuote: stay.quote,
     extras: [],
@@ -728,7 +763,7 @@ export async function createPackageCartCore(context, input = {}) {
     quantity: 1,
     unitPrice: stay.quote.totalAmount,
     total: stay.quote.totalAmount,
-    payload: { provider: "Duffel", searchResultId: staySearchResultId, rateId: payload.stayRateId, quoteId: stay.quote.id, accommodation: stay.quote.accommodation }
+    payload: { provider: stay.quote.provider || "Duffel", searchResultId: staySearchResultId, rateId: payload.stayRateId, quoteId: stay.quote.id, accommodation: stay.quote.accommodation }
   });
   return { cartId: row.cart_id, step: "offer", recoveredExistingCart: false };
 }
@@ -805,7 +840,7 @@ export async function listCustomerBookingCartsCore(context, input = {}) {
 
 async function refreshAndPersistOffer(context, row) {
   if(row.payload?.productType==="HOTEL_ONLY") {
-    const quoted=await getDuffelStayQuoteCore({quoteId:row.payload?.stayQuote?.id}),quote=quoted.quote;
+    const quoted=await loadStayQuote(row.payload),quote=quoted.quote;
     if(!quote?.id||!quote.totalCurrency||!Number.isFinite(Number(quote.totalAmount)))throw bookingError("STAY_QUOTE_REQUIRED","This hotel quote is no longer available. Search again.");
     return updateOwnedCart(context,row.cart_id,{currency:quote.totalCurrency,subtotal:decimal(quote.totalAmount),taxes:decimal(quote.taxAmount),total:decimal(quote.totalAmount),payload:{...row.payload,stayQuote:{...quote,room:row.payload.stayQuote.room}}});
   }
@@ -920,6 +955,7 @@ export async function saveBookingTravelersCore(context, input = {}) {
   const refreshed = await refreshDuffelOfferCore({ offerId });
   const currentOffer = mapOfferForCart(refreshed.offer);
   const mapped = buildDuffelPassengers(input.travelers, input.contact, currentOffer);
+  if(row.payload.stayQuote?.provider==="Nuitee")verifyNuiteeGuests(row.payload.stayQuote,mapped.passengers);
   const encrypted = await encryptBookingData(mapped);
   const services = combineServiceSelections(row.payload || {});
   const pricing = await priceAirAndPackageCart(row, services);
@@ -1051,6 +1087,9 @@ export async function prepareBookingPaymentCore(context, input = {}) {
   const row = await requireOwnedCart(context, input.cartId);
   if (!row.payload?.secureTravelers) throw bookingError("TRAVELERS_REQUIRED", "Save traveler details before payment.");
   if (LOCKED_STATUSES.has(row.status)) throw bookingError("BOOKING_RECONCILIATION_REQUIRED", "This booking is already confirmed, committing, or being reconciled. Do not submit another payment.", 409);
+  if(row.status==="PaymentPending"&&row.payload?.stayQuote?.provider==="Nuitee"){
+    await verifyNuiteePayment(row.payload.stayQuote,row.payload.staySession,await getStripePublishableKey());
+  }
   const existing=await existingPaymentSession(row);if(existing)return existing;
   const services = combineServiceSelections(row.payload || {});
 
@@ -1058,6 +1097,8 @@ export async function prepareBookingPaymentCore(context, input = {}) {
   if (isPackageCart(row)) {
     const pricing = await priceAirAndPackageCart(row, services);
     const amountMinor = duffelAmountToMinor(pricing.total, pricing.currency);
+    const publishableKey = await getStripePublishableKey();
+    if (pricing.stay?.quote?.provider==="Nuitee") await verifyNuiteePayment(pricing.stay.quote,row.payload.staySession,publishableKey);
     const selectionSignature = services.map(service => `${service.id}:${service.quantity}`).sort().join("|");
     const intent = await createStripePaymentIntent({
       amount: amountMinor,
@@ -1075,7 +1116,6 @@ export async function prepareBookingPaymentCore(context, input = {}) {
         selection_signature: selectionSignature
       }
     });
-    const publishableKey = await getStripePublishableKey();
     let payload = packagePricingPayload(row, pricing);
     payload = {
       ...payload,
@@ -1165,7 +1205,7 @@ async function commitPackageBookingCore(context, input = {}) {
 
 
   const contact = loaded.sensitive.contact || {};
-  const guests = stayGuestsFromPassengers(loaded.sensitive.passengers);
+  const guests = stayGuestsFromPassengers(loaded.sensitive.passengers,loaded.row.payload.stayQuote?.provider==="Nuitee");
   let row = loaded.row;
   let stayBooking = row.payload?.stayBooking || null;
   let airOrder = row.payload?.airOrder || null;
@@ -1174,7 +1214,7 @@ async function commitPackageBookingCore(context, input = {}) {
   if (!stayBooking?.id) {
     let stayProvider;
     try {
-      stayProvider = await createDuffelStayBookingCore({
+      stayProvider = await reserveStay(row,intent,{
         quoteId: row.payload?.stayQuote?.id,
         guests,
         email: contact.email,
@@ -1198,7 +1238,7 @@ async function commitPackageBookingCore(context, input = {}) {
       throw error;
     }
     if (stayProvider.reconciliationRequired || !stayProvider.booking?.id) {
-      const updated = await markBookingReconciliationRequired(context, row, { kind: "PACKAGE_STAY_PENDING", code: "DUFFEL_STAY_PENDING", providerRequestId: stayProvider.requestId, correlationId: stayProvider.correlationId, providerStatus: stayProvider.providerStatus });
+      const updated = await markBookingReconciliationRequired(context, row, { kind: "PACKAGE_STAY_PENDING", code: stayProvider.provider==="Nuitee" ? "NUITEE_STAY_PENDING" : "DUFFEL_STAY_PENDING", providerRequestId: stayProvider.requestId, correlationId: stayProvider.correlationId, providerStatus: stayProvider.providerStatus });
       return { cartId: updated.cart_id, status: updated.status, reconciliationRequired: true };
     }
     stayBooking = stayProvider.booking;
@@ -1287,7 +1327,7 @@ async function commitPackageBookingCore(context, input = {}) {
     amount: updated.total,
     currency: updated.currency,
     status: "succeeded",
-    payload: { duffelOrderId: airOrder.id, duffelStayBookingId: stayBooking.id, bookingReference }
+    payload: { duffelOrderId: airOrder.id, [stayBooking.provider==="Nuitee"?"nuiteeStayBookingId":"duffelStayBookingId"]:stayBooking.id, bookingReference }
   }).catch(() => {});
   return confirmedResult(updated);
 }
@@ -1437,8 +1477,9 @@ export async function loadBookingConfirmationCore(context, input = {}) {
   if (row.status !== "Confirmed") throw bookingError("BOOKING_NOT_CONFIRMED", "This booking is not confirmed yet.", 409);
   if (row.payload?.airOrder?.id) row = await refreshConfirmedAirOrder(context, row);
   if (row.payload?.stayBooking?.id) {
-    const stay = await getDuffelStayBookingCore({ bookingId: row.payload.stayBooking.id });
-    row = await updateOwnedCart(context, row.cart_id, { payload: { ...(row.payload || {}), stayBooking: stay.booking || stay } });
+    const saved = row.payload.stayBooking;
+    const stay = saved.provider==="Nuitee" ? await getNuiteeBooking({bookingId:saved.id}) : await getDuffelStayBookingCore({bookingId:saved.id});
+    row = await updateOwnedCart(context, row.cart_id, { payload: { ...(row.payload || {}), stayBooking: saved.provider==="Nuitee" ? {...saved,...stay.booking,accommodation:saved.accommodation} : stay.booking || stay } });
   }
   if (row.payload?.carBooking?.id) {
     const car = await getDuffelCarBookingCore({ bookingId: row.payload.carBooking.id });
@@ -1548,29 +1589,45 @@ async function resolveGroundLocation(input = {}) {
 
 
 export async function searchLiveStaysCore(input = {}) {
-  const location = arr(input.accommodationIds).length || input.accommodationId ? null : await resolveGroundLocation(input.location || input);
-  const result = await searchDuffelStaysCore({ ...input, ...(location ? { location } : {}) });
-  return { provider: "Duffel", ...result, location };
+  const ids=input.accommodationId ? [input.accommodationId] : arr(input.accommodationIds);
+  // Existing explicit Duffel mappings remain exact. Never retry a failed
+  // Nuitée request with a different supplier or an approximate hotel.
+  if (!ids.length || !ids.every(value=>/^acc_[A-Za-z0-9_]+$/.test(value))) {
+    const place=input.location||input;
+    const iata=place.iata||input.destinationIata||input.destination;
+    const location=ids.length||place.latitude!=null||/^[A-Za-z]{3}$/.test(iata||"") ? place : await resolveGroundLocation(place);
+    return searchNuiteeStays({...input,location});
+  }
+  const result = await searchDuffelStaysCore({...input,accommodationIds:ids});
+  return { provider: "Duffel", ...result, location:null };
 }
-export async function fetchStayRatesCore(input = {}) { return fetchDuffelStayRatesCore(input); }
-export async function quoteStayCore(input = {}) { return quoteDuffelStayCore(input); }
+export async function fetchStayRatesCore(input = {}) { return String(input.searchResultId).startsWith("nts_") ? fetchNuiteeRates(input) : fetchDuffelStayRatesCore(input); }
+export async function quoteStayCore(input = {}) { return String(input.rateId).startsWith("ntr_") ? quoteNuiteeRate(input) : quoteDuffelStayCore(input); }
 
 
 export async function createHotelCartCore(context, input = {}, selectedRate = null) {
   requireBookingContext(context);
-  const quoted = await getDuffelStayQuoteCore({ quoteId: input.quoteId });
+  const nuitee = String(input.quoteId).startsWith("ntq_");
+  const quoted = nuitee ? await getNuiteeQuote(input) : await getDuffelStayQuoteCore({quoteId:input.quoteId});
+  if (nuitee) {
+    if(input.tripType)assertNuiteeSearch(quoted.quote,input);
+    const existing=await getOwnedCartByOffer(context,quoted.rateId);
+    if (existing?.cart_id) return {cartId:existing.cart_id,step:resumeStepForStatus(existing.status),recoveredExistingCart:true};
+  }
+  const {nuiteeToken,...searchContext}=input;
   const quote = selectedRate ? stayWithRoom(quoted.quote, selectedRate) : quoted.quote;
   if (!quote?.id) throw bookingError("STAY_QUOTE_REQUIRED", "The hotel quote could not be found.");
   const payload = {
     version: 3,
-    provider: "Duffel",
+    provider: quote.provider || "Duffel",
+    ...(nuitee ? {staySession:nuiteeToken} : {}),
     productType: "HOTEL_ONLY",
     stayQuote: quote,
     stayBooking: null,
     travelers: [],
     travelerCount: arr(quote.guests).length || Math.max(1,Number(input.adults)||1)+Math.max(0,Number(input.children)||0)+Math.max(0,Number(input.infants)||0),
     secureTravelers: null,
-    searchContext: {...record(input)},
+    searchContext: {...record(searchContext)},
     search: {
       adults:Math.max(1,Number(input.adults)||1),children:Math.max(0,Number(input.children)||0),infants:Math.max(0,Number(input.infants)||0),
       origin: upper(input.origin || input.destinationIata, 3) || null,
@@ -1584,13 +1641,14 @@ export async function createHotelCartCore(context, input = {}, selectedRate = nu
     email: context.email,
     status: "Open",
     currency: quote.totalCurrency,
+    ...(nuitee ? {selectedOfferId:quoted.rateId,expiresAt:quote.expiresAt} : {}),
     subtotal: decimal(quote.totalAmount),
     taxes: decimal(quote.taxAmount),
     total: decimal(quote.totalAmount),
     payload,
     source: "customer"
   });
-  await addCartItem(row.cart_id, { itemType: "hotel", itemId: quote.id, title: quote.accommodation?.name || "Hotel", quantity: 1, unitPrice: quote.totalAmount, total: quote.totalAmount, payload: { provider: "Duffel", quoteId: quote.id, accommodation: quote.accommodation } });
+  await addCartItem(row.cart_id, { itemType: "hotel", itemId: quote.id, title: quote.accommodation?.name || "Hotel", quantity: 1, unitPrice: quote.totalAmount, total: quote.totalAmount, payload: { provider: quote.provider || "Duffel", quoteId: quote.id, accommodation: quote.accommodation } });
   return { cartId: row.cart_id, step: "offer" };
 }
 
@@ -1614,8 +1672,13 @@ export async function saveHotelGuestsCore(context, input = {}) {
   const contact = { email: lower(input.email || context.email, 254), phoneNumber: text(input.phoneNumber || input.phone, 20) };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) throw bookingError("INVALID_EMAIL", "Enter a valid email address.");
   if (!/^\+[1-9]\d{7,14}$/.test(contact.phoneNumber)) throw bookingError("INVALID_PHONE", "Enter an international phone number.");
+  if(row.payload.stayQuote?.provider==="Nuitee") verifyNuiteeGuests(row.payload.stayQuote,guests);
   const secure = await encryptBookingData({ guests, contact });
-  const triggerTravelers = guests.map(g => ({ givenName: g.givenName, familyName: g.familyName, dateOfBirth: g.bornOn, nationality: g.nationality, gender: g.gender, paxType: "ADT" }));
+  const triggerTravelers = guests.map((g,i) => {
+    const guest=row.payload.stayQuote?.guests?.[i];
+    const paxType=guest?.type==="child"?(guest.age<2?"INF":"CHD"):"ADT";
+    return {givenName:g.givenName,familyName:g.familyName,dateOfBirth:g.bornOn,nationality:g.nationality,gender:g.gender,paxType};
+  });
   const payload = { ...(row.payload || {}), secureTravelers: secure, travelers: triggerTravelers, travelerCount: guests.length, flow: { ...(row.payload?.flow || {}), currentStep: "seats" } };
   const updated = await updateOwnedCart(context, row.cart_id, { email: contact.email, status: "TravelersSaved", payload });
   return { cart: toPublicCart(updated) };
@@ -1627,19 +1690,23 @@ export async function prepareHotelPaymentCore(context, input = {}) {
   if (row.payload?.productType !== "HOTEL_ONLY") throw bookingError("INVALID_PRODUCT_TYPE", "This is not a hotel checkout.");
   if(LOCKED_STATUSES.has(row.status))throw bookingError("BOOKING_RECONCILIATION_REQUIRED","This booking is already confirmed, committing, or being reconciled. Do not submit another payment.",409);
   if (!row.payload?.secureTravelers) throw bookingError("GUEST_REQUIRED", "Save hotel guest details before payment.");
+  if(row.status==="PaymentPending"&&row.payload?.stayQuote?.provider==="Nuitee"){
+    await verifyNuiteePayment(row.payload.stayQuote,row.payload.staySession,await getStripePublishableKey());
+  }
   const existing=await existingPaymentSession(row);if(existing)return existing;
-  const quoteResult = await getDuffelStayQuoteCore({ quoteId: row.payload?.stayQuote?.id });
+  const quoteResult = await loadStayQuote(row.payload);
   const quote = quoteResult.quote;
   const amountMinor = duffelAmountToMinor(quote.totalAmount, quote.totalCurrency);
+  const publishableKey = await getStripePublishableKey();
+  if(quote.provider==="Nuitee") await verifyNuiteePayment(quote,row.payload.staySession,publishableKey);
   const intent = await createStripePaymentIntent({
     amount: amountMinor,
     currency: quote.totalCurrency,
-    manualCapture: true,
+    captureMethod: "manual",
     idempotencyKey: `skandi_hotel_${row.cart_id}_${amountMinor}${releasedPaymentSuffix(row)}`.slice(0, 255),
     description: `SKANDI hotel ${quote.id}`,
-    metadata: { integration: "skandi_duffel_stays", cart_id: row.cart_id, quote_id: quote.id }
+    metadata: { integration: quote.provider==="Nuitee" ? "skandi_nuitee_stays" : "skandi_duffel_stays", cart_id: row.cart_id, quote_id: quote.id }
   });
-  const publishableKey = await getStripePublishableKey();
   const payload = {
     ...(row.payload || {}),
     stayQuote: quote,
@@ -1674,8 +1741,8 @@ export async function commitHotelBookingCore(context, input = {}) {
   const guests = arr(secure?.guests);
   const contact = secure?.contact || {};
   let provider;
-try {
-    provider = await createDuffelStayBookingCore({
+  try {
+    provider = await reserveStay(row,intent,{
       quoteId: row.payload.stayQuote.id,
       guests,
       email: contact.email,
@@ -1699,7 +1766,7 @@ try {
     throw error;
   }
   if (provider.reconciliationRequired || !provider.booking?.id) {
-    const updated = await markBookingReconciliationRequired(context, row, { kind: "STAY_BOOKING_PENDING", code: "DUFFEL_STAY_PENDING", providerRequestId: provider.requestId, correlationId: provider.correlationId, providerStatus: provider.providerStatus });
+    const updated = await markBookingReconciliationRequired(context, row, { kind: "STAY_BOOKING_PENDING", code: provider.provider==="Nuitee" ? "NUITEE_STAY_PENDING" : "DUFFEL_STAY_PENDING", providerRequestId: provider.requestId, correlationId: provider.correlationId, providerStatus: provider.providerStatus });
     return { cartId: updated.cart_id, status: updated.status, reconciliationRequired: true };
   }
   let capture;
@@ -1709,7 +1776,10 @@ try {
     await updateOwnedCart(context, updated.cart_id, { payload: { ...(updated.payload || {}), stayBooking: provider.booking } });
     throw bookingError("BOOKING_RECONCILIATION_REQUIRED", `The hotel is booked but payment capture requires reconciliation. Do not pay again. Cart: ${updated.cart_id}`, 409);
 }
-  if (capture.status !== "succeeded") throw bookingError("PAYMENT_CAPTURE_NOT_COMPLETE", "The hotel is booked but customer payment capture is incomplete. Contact SKANDI.", 409);
+  if (capture.status !== "succeeded") {
+    await markBookingReconciliationRequired(context,row,{kind:"PAYMENT_CAPTURE_REQUIRED",code:"PAYMENT_CAPTURE_NOT_COMPLETE",stayBooking:provider.booking,supplierOrderId:provider.booking.id});
+    throw bookingError("BOOKING_RECONCILIATION_REQUIRED","The hotel is booked but payment needs review. Do not pay again.",409);
+  }
   const booking = provider.booking;
   const payload = {
     ...(row.payload || {}),
@@ -1721,7 +1791,7 @@ try {
     flow: { ...(row.payload?.flow || {}), currentStep: "confirmation", confirmedAt: nowIso() }
   };
   const updated = await updateOwnedCart(context, row.cart_id, { status: "Confirmed", payload });
-  recordPaymentEventOnce({ eventId: paymentIntentId, provider: "Stripe", memberId: context.memberId, bookingId: row.cart_id, amount: row.total, currency: row.currency, status: "succeeded", payload: { duffelStayBookingId: booking.id, bookingReference: booking.reference } }).catch(() => {});
+  recordPaymentEventOnce({ eventId: paymentIntentId, provider: "Stripe", memberId: context.memberId, bookingId: row.cart_id, amount: row.total, currency: row.currency, status: "succeeded", payload: { [booking.provider==="Nuitee"?"nuiteeStayBookingId":"duffelStayBookingId"]:booking.id, bookingReference: booking.reference } }).catch(() => {});
   return confirmedResult(updated);
 }
 

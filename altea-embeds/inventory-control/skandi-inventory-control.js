@@ -45,6 +45,7 @@ function resourceTypeDisplay(value){
   return ({HOTEL:"Hotel",ACCOMMODATION:"Hotel",AIRLINE:"Airline",AIRPORT:"Airport",DESTINATION:"Destination",CITY:"City",AIRCRAFT:"Aircraft"})[text(value).toUpperCase()]||"Travel inventory";
 }
 function channelDisplayLabel(value,catalog){
+  if(value==="NUITEE")return "Nuitée";
   if(catalog?.catalogType==="SKANDI_PARTNER"&&value!=="AMADEUS")return `SKANDI Partner ${text(value).toUpperCase()==="DUFFEL"?"channel 1":"channel 2"}`;
   const key=text(value).toUpperCase();
   return ({AMADEUS:"ALTEA",DUFFEL:"Supplier channel 1",HOTELBEDS:"Supplier channel 2"})[key]||"Supplier";
@@ -4783,12 +4784,13 @@ function HotelDistributionInspector({record}){
 }
 function HotelSupplierAvailability({saved}){
   const record=saved?.record||{};
-  const channels=(Array.isArray(record.details?.channels)?record.details.channels:[]).filter(c=>c&&c.active!==false&&c.provider==="DUFFEL"&&/^acc_[A-Za-z0-9_]+$/.test(c.propId||""));
+  const channels=(Array.isArray(record.details?.channels)?record.details.channels:[]).filter(c=>c&&c.active!==false&&((c.provider==="NUITEE"&&/^lp[a-z0-9]{1,64}$/.test(c.propId||""))||(c.provider==="DUFFEL"&&/^acc_[A-Za-z0-9_]+$/.test(c.propId||""))));
   const [channelId,setChannelId]=useState(channels[0]?.id||"");
   const [checkInDate,setCheckIn]=useState("");
   const [checkOutDate,setCheckOut]=useState("");
   const [adults,setAdults]=useState(2);
   const [ages,setAges]=useState("");
+  const [nationality,setNationality]=useState("US");
   const [result,setResult]=useState(null);
   const [rateId,setRateId]=useState("");
   const [quote,setQuote]=useState(null);
@@ -4799,7 +4801,7 @@ function HotelSupplierAvailability({saved}){
   function criteria(){
     const childAges=ages.trim()?ages.split(",").map(s=>s.trim()):[];
     if(childAges.some(s=>!/^\d{1,2}$/.test(s)||Number(s)>17))throw Error("Enter child ages from 0 to 17, separated by commas.");
-    return {id:record.id,bundleRevision:saved.bundleRevision,channelId,checkInDate,checkOutDate,adults:Number(adults),childAges:childAges.map(Number)};
+    return {id:record.id,bundleRevision:saved.bundleRevision,channelId,checkInDate,checkOutDate,guestNationality:nationality,adults:Number(adults),childAges:childAges.map(Number)};
   }
   async function search(){
     if(pending.current)return;
@@ -4814,7 +4816,7 @@ function HotelSupplierAvailability({saved}){
     if(pending.current||!result?.searchResultId||!rateId)return;
     pending.current=true;setBusy(true);setQuote(null);setError("");
     try{
-      const response=await request("INVENTORY_V9_HOTEL_SUPPLIER_QUOTE",{...criteria(),searchResultId:result.searchResultId,rateId});
+      const response=await request("INVENTORY_V9_HOTEL_SUPPLIER_QUOTE",{...criteria(),searchResultId:result.searchResultId,rateId,nuiteeToken:result.rates.find(r=>r.rateId===rateId)?.nuiteeToken});
       if(response?.ok!==true||response.state!=="QUOTE_RETURNED"||!response.quote)throw Error("Supplier quote could not be confirmed.");
       setQuote(response);
     }catch(e){setError(employeeErrorMessage(e.message))}finally{pending.current=false;setBusy(false)}
@@ -4825,6 +4827,7 @@ function HotelSupplierAvailability({saved}){
     <p className="sub">Uses the saved property channel and one room for the selected guest ages and dates. Supplier rates are not proof of local room mappings or sales authorization. No booking or payment is created.</p>
     ${!channels.length?html`<p className="notice">Save an active supported supplier channel before checking rates.</p>`:html`
       <div className="formgrid two">
+        ${channels.find(c=>c.id===channelId)?.provider==="NUITEE"?html`<${Field} label="Lead guest nationality (two-letter country code)" value=${nationality} disabled=${busy} onChange=${v=>{setNationality(v.toUpperCase().slice(0,2));clear()}}/>`:null}
         <${Field} label="Saved property channel" type="select" options=${channels.map(c=>({value:c.id,label:channelDisplayLabel(c.provider,{})+" · "+c.propId}))} value=${channelId} disabled=${busy} onChange=${v=>{setChannelId(v);clear()}}/>
         <${Field} label="Adults" type="number" min=${1} max=${18} step=${1} value=${adults} disabled=${busy} onChange=${v=>{setAdults(v);clear()}}/>
         <${Field} label="Check-in" type="date" value=${checkInDate} disabled=${busy} onChange=${v=>{setCheckIn(v);clear()}}/>
@@ -4932,6 +4935,7 @@ function physicalRoomFor(rooms,reference){
   return matches.length===1?matches[0]:null;
 }
 function hotelProviderPropertyId(details,provider){
+  if(provider==="NUITEE"&&/^lp[a-z0-9]{1,64}$/.test(text(details.providerAccommodationId)))return details.providerAccommodationId;
   if(provider==="AMADEUS"&&text(details.amadeusHotelId).trim())return text(details.amadeusHotelId).trim();
   if(text(details.providerAccommodationProvider).toUpperCase()===provider)return text(details.providerAccommodationId).trim();
   return "";
@@ -5497,9 +5501,9 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       return html`<div key=${channel.id||index} className="smartobject">
         <div className="formgrid two">
           <${Field} label="Channel" type="select" disabled=${used} value=${channel.provider||""} options=${optionList(
-            ["AMADEUS","DUFFEL","HOTELBEDS"].map(provider=>({value:provider,label:channelDisplayLabel(provider,catalog)})),channel.provider)}
+            ["NUITEE","AMADEUS","DUFFEL","HOTELBEDS"].map(provider=>({value:provider,label:channelDisplayLabel(provider,catalog)})),channel.provider)}
             onChange=${provider=>{setDetails("channels",channels.map((row,i)=>i===index?{...row,provider,propId:hotelProviderPropertyId(d,provider)}:row))}}/>
-          <${Field} label="Supplier property ID" value=${channel.propId||""} onChange=${value=>change("propId",value)}/>
+          <${Field} label=${channel.provider==="NUITEE"?"Nuitée hotel ID (lp…)":"Supplier property ID"} value=${channel.propId||""} onChange=${value=>change("propId",value)}/>
           <${Toggle} label="Active channel" value=${channel.active!==false} onChange=${value=>change("active",value)}/>
         </div>
         <div className="toolbar">

@@ -11,7 +11,7 @@ const DRAFT_KEY = "SKANDI_RESUMABLE_BOOKING";
 const CART_KEY = "SKANDI_BOOKING_CART_ID";
 const RECENT_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 const DRAFT_STATUSES = new Set(["Open","OfferAccepted","ExtrasSaved","TravelersPending","TravelersSaved","PaymentReady"]);
-const strings = ["tripType","productType","accommodationType","origin","originIata","originLabel","originType","departureLabel","destination","destinationIata","destinationLabel","destinationCode","destinationRegion","destinationType","destinationCountry","destinationCountrySlug","destinationSlug","destinationAreaSlug","countrySlug","areaSlug","hotelSlug","accommodationId","departureDate","returnDate","checkInDate","checkOutDate","travelClass","cabinClass","cabin","flightType","language","locale","currency","budgetCurrency","collectionLevel","skandiTier"];
+const strings = ["tripType","productType","accommodationType","origin","originIata","originLabel","originType","departureLabel","destination","destinationIata","destinationLabel","destinationCode","destinationRegion","destinationType","destinationCountry","destinationCountrySlug","destinationSlug","destinationAreaSlug","countrySlug","areaSlug","hotelSlug","accommodationId","guestNationality","departureDate","returnDate","checkInDate","checkOutDate","travelClass","cabinClass","cabin","flightType","language","locale","currency","budgetCurrency","collectionLevel","skandiTier"];
 export function normalizeBookingSearch(input = {}) {
   const search = {};
   for (const key of strings) if (typeof input[key] === "string") search[key] = input[key].trim().slice(0,240);
@@ -47,6 +47,7 @@ export function startBookingSearch(input = {}, source = "HOME") {
     try {
       const recent = {...search};
       delete recent.guests;
+      delete recent.guestNationality;
       delete recent.location;
       local.setItem(RECENT_KEY, JSON.stringify({createdAt:now, search:recent}));
     } catch (_) {}

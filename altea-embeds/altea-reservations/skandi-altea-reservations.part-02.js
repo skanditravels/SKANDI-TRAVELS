@@ -153,7 +153,14 @@
     if(m.type==="DUFFEL_STAYS_RESULT"){state.stayResults=p.items||[];state.stayRates=[];state.stayQuote=null;navigate("hotels");toast("Live stays loaded",`${state.stayResults.length} accommodation${state.stayResults.length===1?"":"s"} returned.`,"success");}
     if(m.type==="DUFFEL_STAY_RATES_RESULT"){state.stayRates=p.rates||[];state.stayQuote=null;render();}
     if(m.type==="DUFFEL_STAY_QUOTE_RESULT"){state.stayQuote=p.quote||null;render();}
-    if(m.type==="DUFFEL_STAY_BOOKING_RESULT"){toast("Hotel booked",`Booking reference ${p.booking?.reference||p.booking?.id||"confirmed"}.`,"success");if(currentAlteaBookingId())post("ALTEA_GET_BOOKING",{bookingId:currentAlteaBookingId()});}
+    if(m.type==="DUFFEL_STAY_BOOKING_RESULT"){
+      state.stayQuote=null;
+      if(p.reconciliationRequired||!p.booking?.id){
+        toast("Hotel verification required",`Check ${p.booking?.id||p.correlationId||"the reservation"} with the supplier before retrying.`,"warning");
+      }else toast("Hotel reservation",`${p.booking.status||"Booked"} · ${p.booking.reference||p.booking.id}`,"success");
+      if(currentAlteaBookingId())post("ALTEA_GET_BOOKING",{bookingId:currentAlteaBookingId()});
+      render();
+    }
     if(m.type==="DUFFEL_CARS_RESULT"){state.carResults=p.items||[];state.carQuote=null;navigate("cars");toast("Live cars loaded",`${state.carResults.length} rate${state.carResults.length===1?"":"s"} returned.`,"success");}
     if(m.type==="DUFFEL_CAR_QUOTE_RESULT"){state.carQuote=p.quote||null;render();}
     if(m.type==="DUFFEL_CAR_CARD_READY"){state.carClientKey=p.componentClientKey||"";state.carCardValid=false;state.carThreeDSecureSessionId="";toast("Secure card component ready","info");render();}
