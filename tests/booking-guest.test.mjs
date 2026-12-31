@@ -857,6 +857,7 @@ test('mobile package UI compares three stays, ignores stale rooms, updates total
 
 test('Wix host keeps Nuitée selections private and binds the chosen room to the original package',async()=>{
   const data=holidayFixture(), selected=[],searches=[];
+  let roomRequests=0;
   const hotel=data.items[0],searchResultId="nts_"+"a".repeat(32),rateId="ntr_"+"b".repeat(32);
   hotel.staySearchResultId=searchResultId;
   Object.assign(hotel.stay,{id:searchResultId,staySearchResultId:searchResultId,provider:"Nuitee",
@@ -864,6 +865,7 @@ test('Wix host keeps Nuitée selections private and binds the chosen room to the
   const page=await hostHarness({},new Map(),{
     searchUnifiedOffers:async({search})=>{searches.push(search);return data},
     fetchStayRates:async input=>{
+      roomRequests++;
       assert.equal(input.searchResultId,searchResultId);
       assert.equal(input.nuiteeToken.ciphertext,'search-only');
       return {searchResultId,rates:[{...availableRates()[1],rateId,id:rateId,nuiteeToken:{ciphertext:'selected-rate'}}]};
@@ -877,7 +879,9 @@ test('Wix host keeps Nuitée selections private and binds the chosen room to the
   assert.doesNotMatch(JSON.stringify(page.messages),/search-only/);
   await command('BOOKING_SEARCH_REFRESH',{guestNationality:'NO'});
   assert.equal(searches.at(-1).guestNationality,'NO');
-  await command('BOOKING_ROOMS_REQUEST',{offerId:hotel.id,requestId:'2'});
+  await Promise.all(['1','2'].map(requestId=>command('BOOKING_ROOMS_REQUEST',{offerId:hotel.id,requestId})));
+  assert.equal(roomRequests,1);
+  assert.deepEqual(page.messages.slice(-2).map(r=>r.payload.requestId),['1','2']);
   assert.equal(page.messages.at(-1).payload.rates[0].id,rateId);
   assert.doesNotMatch(JSON.stringify(page.messages),/selected-rate/);
   await command('BOOKING_SEARCH_SELECT',{offerId:hotel.id,rateId,flightId:'off_later',nuiteeToken:{ciphertext:'forged'}});

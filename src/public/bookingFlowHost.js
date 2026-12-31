@@ -31,6 +31,15 @@ let searchContext=null, cartId='', cartToken='', step='offer', ready=false, star
 let searchJob=null, selectedSearchItem=null;
 const upsellJobs=new Map();
 const roomRates = new Map();
+const roomReads = new Map();
+function readRooms(id,nuiteeToken) {
+  const pending=roomReads.get(id);
+  if(pending)return pending;
+  const job=bounded(fetchStayRates({searchResultId:id,...(nuiteeToken?{nuiteeToken}:{})}),45000)
+    .finally(()=>{if(roomReads.get(id)===job)roomReads.delete(id)});
+  roomReads.set(id,job);
+  return job;
+}
 const guided = c => c?.flow?.journey === 2;
 const locked = c => ['Confirmed','Committing','ReconciliationRequired','PaymentPending'].includes(c?.status);
 const itemId = item => text(item?.id || item?.staySearchResultId);
@@ -61,7 +70,7 @@ async function loadRooms(msg) {
   const response = {offerId:itemId(item), requestId:text(msg.requestId)};
   try {
     const nuiteeToken=item.nuiteeToken||item.stay?.nuiteeToken;
-    const result = await bounded(fetchStayRates({searchResultId:id,...(nuiteeToken?{nuiteeToken}:{})}),45000);
+    const result = await readRooms(id,nuiteeToken);
     if (source !== currentSearch || cartId) return;
     if (result?.searchResultId !== id) throw new Error('We could not verify these rooms. Try again.');
     const rates = result.rates.filter(r => r.totalAmountConfirmed !== false && Number(r.totalAmount)>0 &&
@@ -303,14 +312,15 @@ async function tripIdeas(){
   if(current===cartId && ['review','confirmation'].includes(step))
     send('BOOKING_TRIP_IDEAS',{activities,links,unavailable});
 }
-async function searchOffers(force=false){
+async function searchOffers(){
   if(cartId)return;
   if(!searchContext)throw new Error('Your search has expired. Return to Home and start a new search.');
-  if (searchJob && !force) return searchJob;
+  if (searchJob) return searchJob;
   const search = searchContext.search;
   currentSearch=null;
   lastResponse=null;
   roomRates.clear();
+  roomReads.clear();
   upsellJobs.clear();
   send('BOOKING_SEARCH_LOADING',{search});
   const promise=bounded(searchUnifiedOffers({search}),85000);
@@ -401,12 +411,12 @@ async function processMessage(msg){
   if(t==='BOOKING_NAVIGATE')return navigate(msg.path);
   if(t==='BOOKING_TRIP_IDEAS_REQUEST' && ['review','confirmation'].includes(step) && cartId)return tripIdeas();
   if(t==='BOOKING_SEARCH_AGAIN'){
-    if(!cartId && searchContext)return searchOffers(true);
+    if(!cartId && searchContext)return searchOffers();
     if(searchContext?.source==='FLIGHTS')return locationApi.to(SITE_MAP.flights);
     return onReturnHome(searchContext?.id || '', {restoreSearch:true});
   }
   if(t==='BOOKING_RETRY'){
-    if(!cartId)return searchOffers(true);
+    if(!cartId)return searchOffers();
     const c=await withLoginCart(cart);
     return goStep(allowedStep(step,c));
   }
@@ -417,7 +427,7 @@ async function processMessage(msg){
       const path=startBookingSearch({...searchContext.search,guestNationality:code},'BOOKING_RETRY');
       return startSearch(new URLSearchParams(path.split('?')[1]).get('searchId'));
     }
-    return searchOffers(true);
+    return searchOffers();
   }
   if(t==='BOOKING_BROWSE_HOTEL' && step==='offer' && !cartId && !searchJob){
     const row=currentSearch?.hotelDirectory?.find(h=>h.id===text(msg.id));

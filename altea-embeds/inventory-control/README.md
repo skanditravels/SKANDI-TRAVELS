@@ -1,5 +1,11 @@
 # INFO / LOG — Inventory Control
 
+## INFO / LOG · 2026-12-31 · Nuitée search controls
+
+In a hotel’s **Distribution** section, select **Check usage**. The existing staff dispatcher routes `INVENTORY_V9_NUITEE_USAGE` to `INVENTORY_V9_NUITEE_USAGE_RESULT`. Inventory readers can inspect the single monthly pool, endpoint counts, cache hits and failures. Only system admins with a valid staff actor can save settings. Stale revisions are rejected. The meter reads the environment from the backend and never calls the supplier for a status check. The initial monthly cap is 1,000 rate requests. An optional estimated USD ceiling can lower it. See [release dependencies and configuration](../../skandi-embeds/booking/README.md).
+
+A saved Nuitée hotel’s availability and room rates now come from one exact-ID request. Checking a selected rate still prebooks it separately without placing an order.
+
 ## INFO / LOG · 2026-12-31 · Nuitée Connect
 
 Under a hotel’s property channels, add **Nuitée** and its verified `lp…` identifier. The saved active channel, revision, nationality, stay dates and party determine the availability check. Prebooking the selected rate for review never releases sales or charges the agency. Existing direct Duffel property mappings remain available. Multiple different active Nuitée IDs block direct mapping. Use [the booking rollout guide](../../skandi-embeds/booking/README.md) before activating this supplier.

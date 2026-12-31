@@ -1,5 +1,5 @@
 import {
-  searchNuiteeStays, fetchNuiteeRates, quoteNuiteeRate, getNuiteeQuote,
+  searchNuiteeStays, fetchNuiteeRates, quoteNuiteeRate, getNuiteeQuote, refreshNuiteeQuote,
   createNuiteeBooking, getNuiteeBooking, cancelNuiteeBooking
 } from "backend/SKANDI_CORE/nuiteeStays";
 // /src/backend/SKANDI_CORE/reservations.web.js
@@ -192,7 +192,8 @@ async function createStayAndSync(i={}){
   const file=await stayFile(i,false);
   const {rateId,quote}=await getNuiteeQuote(i);
   if(file.components.some(c=>c.supplier==="NUITEE"&&c.payload?.quoteId===quote.id))throw actionError("HOTEL_ALREADY_BOOKED");
-  return syncNuitee(i,()=>createNuiteeBooking({quoteId:quote.id,nuiteeToken:i.nuiteeToken,guests:i.guests,
+  const {nuiteeToken}=await refreshNuiteeQuote(i);
+  return syncNuitee(i,()=>createNuiteeBooking({quoteId:quote.id,nuiteeToken,guests:i.guests,
     email:i.email,phoneNumber:i.phoneNumber,internalReference:"A-"+rateId.slice(4)}),"NUITEE_STAY_BOOKING_CREATED");
 }
 async function getStayAndSync(i={}){

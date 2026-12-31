@@ -156,10 +156,34 @@ function offers(row, criteria) {
   return eligible.sort((a,b)=>Number(a.rate.totalAmount)-Number(b.rate.totalAmount));
 }
 
-export async function searchNuiteeStays(input={}) {
+// Home needs only display totals. No session, guest details, offer IDs,
+// descriptions or checkout tokens ever enter the shared price cache.
+export async function nuiteeHomePrices(search, ids) {
+  const hotelIds=[...new Set(list(ids))].sort();
+  if(!hotelIds.length || hotelIds.length>100 || !hotelIds.every(hotelId))throw invalid();
+  const {criteria}=searchCriteria({...search,accommodationId:null,accommodationIds:hotelIds});
+  const {sessionId,...stable}=criteria;
+  const client=await nuiteeClient();
+  return client.homeRates({...stable,hotelIds,limit:hotelIds.length,maxRatesPerHotel:5,includeHotelData:false},response=>{
+    if(!Array.isArray(response.data))throw nuiteeError("NUITEE_INVALID_RESPONSE","The hotel results could not be verified.",502);
+    const prices=new Map();
+    for(const row of response.data){
+      if(!hotelIds.includes(row?.hotelId))continue;
+      const rate=offers(row,criteria)[0]?.rate;
+      if(!rate || Number(prices.get(row.hotelId)?.amount)<=Number(rate.totalAmount))continue;
+      prices.set(row.hotelId,{id:row.hotelId,amount:rate.totalAmount,currency:rate.totalCurrency});
+    }
+    return [...prices.values()];
+  });
+}
+
+export async function searchNuiteeStays(input={},withRooms=false) {
   const {criteria, guests, scope}=searchCriteria(input);
   const client=await nuiteeClient();
-  const response=await client.rates({...criteria,...scope,limit:40,maxRatesPerHotel:5});
+  // An Inventory Control review already knows the exact hotel and needs
+  // the room list. Return both from the same supplier request.
+  const includeRates=withRooms===true && scope.hotelIds?.length===1;
+  const response=await client.rates({...criteria,...scope,limit:40,maxRatesPerHotel:includeRates?40:5});
   if(!Array.isArray(response.data))throw nuiteeError("NUITEE_INVALID_RESPONSE","The hotel results could not be verified.",502);
   const hotels=new Map(list(response.hotels).map(h=>[h.id,lodging(h)]));
   const items=[], seen=new Set();
@@ -173,7 +197,9 @@ export async function searchNuiteeStays(input={}) {
     const stay={accommodation:a,accommodationId:a.id,checkInDate:criteria.checkin,checkOutDate:criteria.checkout,
       rooms:criteria.occupancies.length,guests,guestNationality:criteria.guestNationality};
     const nuiteeToken=await seal("search",ref,client.live,expiresAt,{criteria,stay});
+    const available=includeRates ? await rateSelections(row,criteria,stay,ref,client.live) : null;
     items.push({...stay,id:ref,staySearchResultId:ref,provider:"Nuitee",nuiteeToken,expiresAt,
+      ...(available?{available}:{}),
       title:a.name,name:a.name,imageUrl:a.photos[0]||"",address:a.address,rating:a.rating,
       cheapestRateTotalAmount:rate.totalAmount,cheapestRateTotalCurrency:rate.totalCurrency,
       cheapestRateDueAtAccommodationAmount:rate.dueAtAccommodationAmount,cheapestRateDueAtAccommodationCurrency:rate.dueAtAccommodationCurrency,
@@ -187,13 +213,17 @@ export async function searchNuiteeStays(input={}) {
 export async function fetchNuiteeRates({searchResultId,nuiteeToken}={}) {
   const client=await nuiteeClient();
   const {criteria,stay}=await open(nuiteeToken,"search",searchResultId,client.live);
-  const response=await client.rates({...criteria,hotelIds:[stay.accommodationId],maxRatesPerHotel:40});
+  const response=await client.rates({...criteria,hotelIds:[stay.accommodationId],maxRatesPerHotel:40},true);
   if(!Array.isArray(response.data))throw invalid();
   const row=response.data.find(h=>h.hotelId===stay.accommodationId);
+  return rateSelections(row,criteria,stay,searchResultId,client.live);
+}
+
+async function rateSelections(row,criteria,stay,searchResultId,live) {
   const rates=[];
   for(const option of offers(row,criteria).slice(0,40)) {
     const ref=id("ntr"),expiresAt=expire(15);
-    const token=await seal("rate",ref,client.live,expiresAt,{searchResultId,stay,criteria,...option});
+    const token=await seal("rate",ref,live,expiresAt,{searchResultId,stay,criteria,...option});
     if(token.ciphertext.length>MAX_SELECTION)continue;
     rates.push({...option.rate,id:ref,rateId:ref,expiresAt,nuiteeToken:token});
   }
@@ -205,8 +235,21 @@ export async function quoteNuiteeRate({rateId,searchResultId,nuiteeToken}={}) {
   const client=await nuiteeClient();
   const selection=await open(nuiteeToken,"rate",rateId,client.live);
   if(searchResultId && selection.searchResultId!==searchResultId)throw invalid();
+  return prebookSelection(client,selection,rateId);
+}
+
+// Recheck the same sealed offer immediately before a new authorization.
+// Preserve the public quote ID for idempotency, replace the supplier hold.
+export async function refreshNuiteeQuote({quoteId,nuiteeToken}={}) {
+  const client=await nuiteeClient();
+  const {quote,rateId,selection}=await open(nuiteeToken,"quote",quoteId,client.live);
+  if(!selection?.offerId || quote.id!==quoteId)throw changed();
+  return prebookSelection(client,selection,rateId,quote);
+}
+
+async function prebookSelection(client,selection,rateId,previous=null) {
   const {criteria,stay,rate,offerId}=selection;
-  const {data}=await client.prebook(offerId);
+  const {data}=await client.prebook(offerId,rateId,Boolean(previous));
   const providerId=clean(data.prebookId,180);
   const rooms=list(data.roomTypes).flatMap(group=>list(group.rates));
   const current=rateSummary(rooms,criteria);
@@ -216,20 +259,22 @@ export async function quoteNuiteeRate({rateId,searchResultId,nuiteeToken}={}) {
       data.checkin!==criteria.checkin || data.checkout!==criteria.checkout || data.currency!==criteria.currency ||
       (data.offerId && data.offerId!==offerId) || data.cancellationChanged || data.boardChanged ||
       !positive(data.price) || minor(data.price)!==minor(rate.totalAmount) || current.totalAmount!==rate.totalAmount ||
-      current.roomName!==rate.roomName || current.boardType!==rate.boardType || current.dueAtAccommodationAmount!==rate.dueAtAccommodationAmount ||
+      current.taxAmount!==rate.taxAmount || current.roomName!==rate.roomName || current.boardType!==rate.boardType || current.dueAtAccommodationAmount!==rate.dueAtAccommodationAmount ||
       current.dueAtAccommodationCurrency!==rate.dueAtAccommodationCurrency ||
       current.conditions.includes("Non-refundable")!==rate.conditions.includes("Non-refundable") ||
       JSON.stringify(current.cancellationTimeline)!==JSON.stringify(rate.cancellationTimeline)) throw changed();
   // Local freshness limit, not a promise of inventory. Honor any shorter supplier deadline.
-  const ceiling=Date.now()+15*60000;
+  const ceiling=previous ? Date.parse(previous.expiresAt) : Date.now()+15*60000;
   const deadline=data.expiresAt ? Math.min(ceiling,Date.parse(data.expiresAt)) : ceiling;
   if(!(deadline>Date.now()))throw changed();
-  const expiresAt=new Date(deadline).toISOString(), ref=id("ntq");
+  const expiresAt=new Date(deadline).toISOString(), ref=previous?.id||id("ntq");
   const terms=clean(data.termsAndConditions,4000).replace(/<[^>]*>/g," ").trim();
   if(terms)current.conditions.push(terms);
+  if(previous && JSON.stringify(current.conditions)!==JSON.stringify(previous.conditions))throw changed();
   const quote={...stay,...current,id:ref,quoteId:ref,provider:"Nuitee",liveMode:client.live,expiresAt,
     room:{name:current.roomName,board:current.boardType,photos:[]}};
-  const token=await seal("quote",ref,client.live,expiresAt,{quote,providerId,rateId,searchResultId:selection.searchResultId});
+  const token=await seal("quote",ref,client.live,expiresAt,{quote,providerId,rateId,selection});
+  if(token.ciphertext.length>MAX_SELECTION)throw changed();
   return {quote,nuiteeToken:token,rate:{...current,id:rateId,rateId},accommodation:stay.accommodation};
 }
 
