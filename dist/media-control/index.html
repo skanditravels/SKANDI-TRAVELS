@@ -7003,17 +7003,19 @@ body.mobile-drawer-open #skandi-shell-root #skandi-app-root .drawer-overlay{opac
     if(stopped)return;
     scheduled=false;observer.disconnect();
     const rules={all:[],tablet:[],mobile:[]};
+    // Reapplying a design after a render must not undo the market translation.
+    const label=value=>!preview && typeof value==='string' && window.skandiMarket ? window.skandiMarket.translate(value) : value;
     for(const item of design.elements||[]) {
       let elements;try{elements=document.querySelectorAll(item.selector);}catch{continue;}
       if(!elements.length)continue;
       for(const el of elements) {
         if(el.matches(blocked)||el.closest('[data-website-design-protected]'))continue;
         const old=remember(el);
-        if(Object.hasOwn(item,'text')&&el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA'){const node=textNode(el);if(node&&node.nodeValue!==item.text)node.nodeValue=item.text;}
+        if(Object.hasOwn(item,'text')&&el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA'){const node=textNode(el);const value=label(item.text);if(node&&node.nodeValue!==value)node.nodeValue=value;}
         if(Object.hasOwn(item,'href')&&el.tagName==='A')el.setAttribute('href',item.href);
-        if(Object.hasOwn(item,'placeholder')&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'))el.setAttribute('placeholder',item.placeholder);
+        if(Object.hasOwn(item,'placeholder')&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'))el.setAttribute('placeholder',label(item.placeholder));
         renderBlocks(el,item.blocks);
-        if(Object.hasOwn(item,'alt')&&el.tagName==='IMG')el.setAttribute('alt',item.alt);
+        if(Object.hasOwn(item,'alt')&&el.tagName==='IMG')el.setAttribute('alt',label(item.alt));
         if(item.assetUrl&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/(?:skandi-public-assets|inventory-media|aircraft-assets|uniform-assets)\//i.test(item.assetUrl)) {
           if(item.imageMode==='background')el.style.setProperty('background-image','url("'+item.assetUrl.replace(/["\\\n\r]/g,'')+'")','important');
           else if(el.tagName==='IMG'){el.removeAttribute('srcset');el.src=item.assetUrl;}
@@ -7038,6 +7040,7 @@ body.mobile-drawer-open #skandi-shell-root #skandi-app-root .drawer-overlay{opac
     }
     observer.observe(document.body,{subtree:true,childList:true,characterData:true});
   }
+  window.addEventListener('skandi:market-change',()=>{if(!stopped&&!preview)apply();});
   const observer=new MutationObserver(()=>{if(!stopped&&!scheduled){scheduled=true;(window.requestAnimationFrame||window.setTimeout)(apply);}});
   function destroy(){stopped=true;observer.disconnect();clearInterval(refreshTimer);}
   window.__skandiWebsiteDesign={destroy};window.addEventListener('pagehide',destroy,{once:true});
@@ -8146,6 +8149,13 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
     const target=state.lastFocused instanceof HTMLElement?state.lastFocused:menuButton;
     target.focus({preventScroll:true});
     state.lastFocused=null;
+  }
+  if (!isStaff && window.skandiMarket) {
+    const choice=window.skandiMarket.button('drawer',()=>{
+      closeDrawer();
+      window.skandiMarket.open(menuButton);
+    });
+    $('drawer-actions').append(choice);
   }
   function forceCloseDrawer(){
     ++focusTransitionToken;

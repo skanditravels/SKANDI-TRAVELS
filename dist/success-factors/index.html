@@ -6087,6 +6087,13 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
     target.focus({preventScroll:true});
     state.lastFocused=null;
   }
+  if (!isStaff && window.skandiMarket) {
+    const choice=window.skandiMarket.button('drawer',()=>{
+      closeDrawer();
+      window.skandiMarket.open(menuButton);
+    });
+    $('drawer-actions').append(choice);
+  }
   function forceCloseDrawer(){
     ++focusTransitionToken;
     clearTimeout(state.drawerTimer);

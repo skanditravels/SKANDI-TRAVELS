@@ -1889,6 +1889,56 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   body:has(#bk-dock):has(.active-view .booking-app-planner[open]) #skandi-support-chat-root .alex-inline :is(.launcher,.greeting) { visibility:hidden }
 }
 </style>
+<style data-skandi-part="market">/* The native top layer keeps the selector above full-screen booking and chat panels. */
+html:has(#skandi-market-dialog[open]) {overflow:hidden}
+#skandi-market-dialog {
+  --market-page:#fff; --market-ink:#062944; --market-sub:#506982; --market-edge:#dbe6ee;
+  --market-accent:#004b87; --market-tint:#f0f8fc;
+  color-scheme:light; color:var(--market-ink); background:var(--market-page);
+  position:fixed; inset:0; margin:auto; width:min(448px,calc(100% - 28px));
+  max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  padding:clamp(18px,5vw,28px);border:1px solid var(--market-edge);border-radius:24px;
+  box-shadow:0 28px 76px #061f4142;overflow:auto;overscroll-behavior:contain;
+  font:500 15px/1.4 Montserrat,system-ui,sans-serif;letter-spacing:normal;text-align:left;z-index:2147483645
+}
+#skandi-market-dialog:not([open]),#skandi-market-dialog [hidden]{display:none}
+#skandi-market-dialog::backdrop{background:rgb(3 23 46 / .54);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#skandi-market-dialog .sk-market-top,#skandi-market-dialog .sk-market-top span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#skandi-market-dialog .sk-market-top span{font-size:14px;font-weight:700;color:var(--market-accent)}
+#skandi-market-dialog h2 {margin:18px 0 21px;color:inherit;font:700 clamp(21px,5.6vw,27px)/1.18 Montserrat,system-ui,sans-serif;letter-spacing:-.035em}
+#skandi-market-dialog .sk-market-list{display:grid;gap:8px}
+#skandi-market-dialog button,.sk-market-trigger {
+  cursor:pointer;touch-action:manipulation;color:inherit;display:flex;align-items:center;justify-content:center;
+  font:inherit;background:transparent;border:0;padding:0;gap:12px;margin:0;text-align:left;text-transform:none;letter-spacing:normal
+}
+#skandi-market-dialog button[data-sk-market]{padding:13px;min-height:58px;width:100%;border:1px solid var(--market-edge);border-radius:14px}
+#skandi-market-dialog button[data-sk-market]>span{flex:1}
+#skandi-market-dialog button small{font-size:13px;color:var(--market-sub);display:inline-block}
+#skandi-market-dialog button b{font-weight:650}
+#skandi-market-dialog svg{flex-shrink:0}
+#skandi-market-dialog .sk-market-flag{border-radius:4px;box-shadow:0 0 0 1px #7b91a33b;width:32px;height:20px}
+#skandi-market-dialog .sk-market-close{width:42px;height:42px;background:var(--market-tint);border-radius:50%}
+#skandi-market-dialog button:hover,#skandi-market-dialog button[aria-pressed=true]{background:var(--market-tint);border-color:var(--market-accent);color:var(--market-accent)}
+#skandi-market-dialog button:focus-visible,.sk-market-trigger:focus-visible{outline:3px solid #238bd5;outline-offset:2px}
+#skandi-shell-root .sk-market-drawer{
+  grid-column:1/-1; width:100%;min-height:48px;border-radius:12px;
+  border:1px solid var(--skmn-border,#abc2d966);color:var(--skmn-ink,#042c55);font-weight:650;
+  font-size:14px;padding:9px 13px;gap:8px;flex-wrap:wrap
+}
+#skandi-shell-root [data-sk-market-value]{margin-left:auto;font-size:13px;font-weight:500}
+#skandi-shell-root .sk-market-compact{min-width:44px;min-height:44px;flex-shrink:0;background:transparent;color:inherit;border:1px solid #7893ad75;border-radius:50%}
+#skandi-shell-root .sk-market-strip{display:flex;justify-content:flex-end;margin:6px auto 0;width:min(96%,1240px)}
+#skandi-shell-root #settingsBtn[aria-controls="skandi-market-dialog"]{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+@media(max-width:1160px){#skandi-shell-root #settingsBtn[aria-controls="skandi-market-dialog"] #settingsSummary{display:none}}
+@media(max-width:370px){
+  #skandi-market-dialog button[data-sk-market]{gap:9px;padding:10px}
+  #skandi-market-dialog button b{display:block}
+}
+@media(min-height:1150px){#skandi-market-dialog{margin-top:clamp(72px,10vh,170px)}}
+@media(prefers-color-scheme:dark){
+  #skandi-market-dialog{--market-page:#0e2334;--market-edge:#32495a;--market-ink:#f6fbff;--market-sub:#beccdc;--market-accent:#8ef3e4;--market-tint:#16394d;color-scheme:dark}
+}
+</style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
   --sk-shell-navy: #022e64;
@@ -2135,8 +2185,8 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
       <div id="accountMini"></div>
 
       <button type="button" class="pill-btn desktop-only" id="settingsBtn" aria-controls="settingsMenu" aria-haspopup="true" aria-expanded="false" aria-label="Language and currency">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><ellipse cx="12" cy="12" rx="4.3" ry="9.5"></ellipse><path d="M3 9h18M3 15h18"></path></svg>
         <span id="settingsSummary">EN · USD</span>
-        <span style="font-size: 13px">▾</span>
       </button>
 
       <button type="button" class="icon-btn" id="skandi-header-searchBtn" aria-label="Search SKANDI website" aria-controls="searchWrap" aria-expanded="false">
@@ -2851,6 +2901,270 @@ if (shellRoot.dataset.skandiFamily === 'public') {
   })();
 }
 </script>
+<script data-skandi-part="market">// Installed before public page scripts. The Wix master is the first-party settings owner.
+// An explicit choice is mirrored for sandboxed embeds and never inferred from the default EN/USD.
+(function installMarket(catalog) {
+  'use strict';
+  const root = document.getElementById('skandi-shell-root');
+  if (!root || root.dataset.skandiFamily !== 'public' || window.skandiMarket) return;
+  const storageKey = 'skandi_market_v1';
+  const markets = [
+    ['EN','USD','en-US','United States','English','Please select your market','Market','Close'],
+    ['SV','SEK','sv-SE','Sverige','Svenska','Välj din marknad','Marknad','Stäng'],
+    ['NO','NOK','nb-NO','Norge','Norsk','Velg marked','Marked','Lukk'],
+    ['DA','DKK','da-DK','Danmark','Dansk','Vælg dit marked','Marked','Luk'],
+    ['FI','EUR','fi-FI','Suomi','Suomi','Valitse markkina-alue','Markkina-alue','Sulje']
+  ];
+  const marketFor = code => markets.find(row => row[0] === code);
+  const globe = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 9h18M3 15h18"/></svg>';
+  // Only fixed artwork and country names from the table above enter the dialog.
+  const flags = {
+    SV:'<path fill="#006aa7" d="M0 0h32v20H0z"/><path d="M12 0v20M0 10h32" stroke="#fecc02" stroke-width="4"/>',
+    NO:'<path fill="#ba0c2f" d="M0 0h32v20H0z"/><path d="M11 0v20M0 10h32" stroke="white" stroke-width="5"/><path d="M11 0v20M0 10h32" stroke="#00205b" stroke-width="2.7"/>',
+    DA:'<path fill="#c8102e" d="M0 0h32v20H0z"/><path d="M11 0v20M0 10h32" stroke="white" stroke-width="3"/>',
+    FI:'<path fill="white" d="M0 0h32v20H0z"/><path d="M11 0v20M0 10h32" stroke="#002f6c" stroke-width="5"/>',
+    EN:'<path fill="#b22234" d="M0 0h32v20H0z"/>'+Array.from({length:6},(_,i)=>`<path fill="white" d="M0 ${(2*i+1)*20/13}h32v1.54H0z"/>`).join('')+
+      '<path fill="#3c3b6e" d="M0 0h14.5v10.77H0z"/>'+Array.from({length:9},(_,i)=>Array.from({length:6-i%2},(_,j)=>
+        `<path fill="white" transform="translate(${1.25+(i%2)*1.19+j*2.38} ${1.03+i*1.08})" d="M0-.63.15-.2.59-.2.23.08.36.52 0 .25-.36.52-.23.08-.59-.2-.15-.2Z"/>`).join('')).join('')
+  };
+  const flag = lang => `<svg class="sk-market-flag" aria-hidden="true" viewBox="0 0 32 20">${flags[lang]}</svg>`;
+  const validate = v => {
+    const lang=String(v?.language||'').trim().toUpperCase();
+    const language=({SE:'SV',NB:'NO',DK:'DA'})[lang]||lang;
+    const currency=String(v?.currency||'').trim().toUpperCase();
+    return marketFor(language) && markets.some(row=>row[1]===currency) ? {language,currency} : null;
+  };
+  function remembered() {
+    try { return validate(JSON.parse(localStorage.getItem(storageKey))); } catch { return null; }
+  }
+  const same = (a,b) => !!a && !!b && a.language===b.language && a.currency===b.currency;
+  let selected=remembered(), current=selected||{language:'EN',currency:'USD'}, awaiting=null;
+  let first=false, opener=null, synced=false;
+  const triggers=[];
+  const dialog=document.createElement('dialog');
+  dialog.id='skandi-market-dialog';
+  dialog.setAttribute('aria-labelledby','sk-market-title');
+  dialog.setAttribute('translate','no');
+  dialog.innerHTML=`<div class="sk-market-top"><span>${globe} SKANDI Travels</span><button type="button" class="sk-market-close"><svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M4 16L16 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
+    <h2 id="sk-market-title"></h2><div class="sk-market-list">${markets.map(([lang,currency,locale,country,language])=>
+      `<button type="button" data-sk-market="${lang}" lang="${locale}">${flag(lang)}<span><b>${country}</b> <small>(${language}, ${currency})</small></span><svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('')}</div>`;
+  document.body.append(dialog);
+  const dismiss=dialog.querySelector('.sk-market-close');
+  const options=[...dialog.querySelectorAll('[data-sk-market]')];
+  function draw(){
+    const [lang,,locale,country,language,title,label,close]=marketFor(current.language);
+    const summary=language+' · '+current.currency;
+    dialog.lang=locale;
+    dialog.querySelector('h2').textContent=title;
+    dismiss.setAttribute('aria-label',close);
+    dismiss.hidden=first;
+    for (const el of options) {
+      const active=!!selected && el.dataset.skMarket===lang && marketFor(lang)[1]===current.currency;
+      el.setAttribute('aria-pressed',String(active));
+      el.lastElementChild.firstElementChild.setAttribute('d',active?'M3 10l5 5L17 5':'M7 4l6 6-6 6');
+    }
+    for (const el of triggers){
+      el.setAttribute('aria-label',label+' · '+country+' · '+summary);
+      el.setAttribute('title',title);
+      el.setAttribute('aria-expanded',String(dialog.open && el===opener));
+      el.setAttribute('aria-controls',dialog.id);
+      el.setAttribute('aria-haspopup','dialog');
+      if (el.querySelector('[data-sk-market-label]')) {
+        el.querySelector('[data-sk-market-label]').textContent=label;
+        el.querySelector('[data-sk-market-value]').textContent=summary;
+      }
+    }
+  }
+  function open(target, required=false) {
+    if(dialog.open)return;
+    first=required; opener=target||null;
+    if(typeof dialog.showModal==='function')dialog.showModal();
+    else {dialog.setAttribute('open','');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');}
+    draw();
+    (options.find(el=>el.getAttribute('aria-pressed')==='true')||options[0]).focus({preventScroll:true});
+  }
+  function close(){
+    if(!dialog.open)return;
+    if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');
+    if(opener?.isConnected)opener.focus({preventScroll:true});
+    opener=null;first=false;draw();
+  }
+  function button(kind,click) {
+    const el=document.createElement('button');
+    el.type='button';el.className='sk-market-trigger sk-market-'+kind;
+    el.setAttribute('translate','no');
+    el.innerHTML=globe+(kind==='drawer'?'<span data-sk-market-label></span><span data-sk-market-value></span>':'');
+    el.addEventListener('click',click||(()=>open(el)));
+    triggers.push(el);draw();return el;
+  }
+  function requestSave(settings) {
+    awaiting=settings;
+    window.parent.postMessage({source:'SKANDI_CUSTOMER_HEADER_EXPANDBAR',type:'UPDATE_SETTINGS',payload:{...settings}},'*');
+  }
+  function activate(value, explicit) {
+    const changed=!same(current,value);
+    current=value;
+    if(explicit) {
+      selected=value;
+      try {localStorage.setItem(storageKey,JSON.stringify(value));} catch {}
+      if(first)close();
+    }
+    setLocale();
+    draw();
+    if(changed||!synced) {
+      window.dispatchEvent(new CustomEvent('skandi:market-change',{detail:{...value}}));
+      scheduleLabels();
+    }
+    synced=true;
+  }
+  dialog.addEventListener('cancel',event=>{event.preventDefault();if(!first)close();});
+  dismiss.addEventListener('click',()=>{if(!first)close();});
+  for (const el of options)el.addEventListener('click',()=>{
+    const [language,currency]=marketFor(el.dataset.skMarket);
+    const settings={language,currency};
+    requestSave(settings);
+    activate(settings,true);close();
+  });
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent || event.data?.source!=='SKANDI_WIX_PARENT')return;
+    const {type,payload={}}=event.data;
+    if(type==='CUSTOMER_SETTINGS_SAVED'&&payload?.ok===true){
+      const value=validate(payload.state);
+      if(!value||awaiting&&!same(awaiting,value))return;
+      awaiting=null;activate(value,true);return;
+    }
+    if(type!=='SKANDI_MASTER_CONFIG'||!payload || payload.isInternal || !payload.settings)return;
+    const value=validate(payload.settings);
+    if(awaiting&&!same(value,awaiting))return;
+    if(same(value,awaiting))awaiting=null;
+    // Older masters sent default settings without a saved-state marker.
+    const saved=value && (payload.customerSettingsSaved===true ||
+      payload.customerSettingsSaved==null && (same(value,selected)||value.language!=='EN'||value.currency!=='USD'));
+    if(saved)activate(value,true);
+    else if(selected){
+      if(!same(selected,value)&&!awaiting)requestSave(selected);
+      activate(selected,true);
+    } else open(null,true);
+  });
+  window.skandiMarket=Object.freeze({open,button,translate:translated,get locale(){return marketFor(current.language)[2];},get settings(){return {...current};},get chosen(){return !!selected;}});
+  const desktop=root.querySelector('#skandi-global-header-root #settingsBtn');
+  if (desktop) triggers.push(desktop);
+  const footer=root.querySelector('#skf-lang-btn');
+  if (footer) triggers.push(footer);
+  if(root.dataset.skandiChrome==='none'){
+    const bar=root.querySelector('.header-actions, .store-checkout-header-inner, .store-confirmation-header-inner');
+    if(bar)bar.prepend(button('compact'));
+    else {
+      const strip=document.createElement('div');
+      strip.className='sk-market-strip';strip.append(button('compact'));
+      document.getElementById('skandi-app-root').prepend(strip);
+    }
+  }
+  draw();
+  // When storage is blocked, changing market still works in this document.
+  if(selected)setLocale();
+  window.setTimeout(()=>{if(!selected&&!dialog.open)open(null,true);},2500);
+
+
+  // Only shipped interface strings are translated here. The page's own dictionaries,
+  // localized CMS content, visitor text, documents and supplier amounts remain authoritative.
+  const originals=new WeakMap();
+  const attrs=['label','placeholder','aria-label','title','alt','aria-description','aria-valuetext'];
+  const skip='[translate="no"],script,style,svg,iframe,code,pre,[contenteditable],template,#messages,#chatLog,[data-sk-market],[data-market-verbatim],.document-rich-content,#policyContent h1,#policyContent .summary,#bookingAnswers,#consentText,#settingsSummary,#skf-lang-label,#skf-curr-label,[data-lang],[data-curr]';
+  const key=s=>s.trim().replace(/\s+/g,' ').replace(/\.\.\./g,'…').replace(/['‘]/g,'’').toLowerCase();
+  const phrases=new Map(Object.entries(catalog).map(([en,values])=>[key(en),values]));
+  function translated(source) {
+    const column=markets.findIndex(row=>row[0]===current.language)-1;
+    if(column<0||!source||source.length>1800)return source;
+    const literal=source.trim();
+    // The Norwegian language code and the English answer “No” share a dictionary key.
+    if(literal==='NO'||/^(?:EN|SV|NO|DA|FI) · [A-Z]{3}$/.test(literal))return source;
+    const into=phrase=>{
+      const list=phrases.get(key(phrase));
+      const result=list?.[column];
+      return !result?phrase:phrase.replace(phrase.trim(),()=>result);
+    };
+    if(phrases.has(key(literal)))return into(source);
+    // Separators in a price summary, a list or a status are part of the layout.
+    return source.split(/(\s+[·|•]\s+|\s+—\s+|\s*:\s+(?=\d))/).map(part=>{
+      if(phrases.has(key(part)))return into(part);
+      const age=part.match(/^(Child|Infant) (\d+) age$/i);
+      if(age)return into(age[1])+' '+age[2]+' · '+into('Age');
+      const count=part.match(/^(\s*)(\d+)\s+([a-z]+)\s*,\s*(\d+)\s+([a-z]+)(\s*)$/i);
+      if(count)return count[1]+count[2]+' '+into(count[3])+', '+count[4]+' '+into(count[5])+count[6];
+      // Format a label only when its complete remainder is a price.
+      const price=part.match(/^(From|Total|Price|Tax|Fees|Subtotal)([: ]+)([A-Z]{3}\s+[\d.,\s]+|[$€£]\s?[\d.,\s]+)$/i);
+      if(price)return into(price[1])+price[2]+price[3];
+      const m=part.match(/^(\s*(?:[+←→✓−‹›]\s*|\d+\s+)?)([^0-9]*?)(\s*(?:[:*→←›…]|\(\d+\)|\d+)?\s*)$/);
+      return m && m[2]?m[1]+into(m[2])+m[3]:part;
+    }).join('');
+  }
+  function apply(node,attr='') {
+    const value=attr?node.getAttribute(attr):node.nodeValue;
+    const record=originals.get(node);
+    const previous=record?.[attr];
+    const source=previous&&previous.output===value?previous.source:value;
+    if(!source?.trim())return;
+    const output=translated(source);
+    if(output===value)return;
+    const cache=record||{};
+    cache[attr]={source,output};
+    originals.set(node,cache);
+    if(attr)node.setAttribute(attr,output);
+    else {
+      // A bare option's text also acts as its submitted value.
+      const parent=node.parentElement;
+      if(parent?.tagName==='OPTION'&&!parent.hasAttribute('value'))parent.value=parent.text;
+      node.nodeValue=output;
+    }
+  }
+  function visit(node) {
+    if(node.nodeType===3){apply(node);return;}
+    if(node.nodeType!==1 || node.matches(skip))return;
+    for(const attr of attrs)if(node.hasAttribute(attr))apply(node,attr);
+    if(node.tagName==='INPUT'||node.tagName==='TEXTAREA')return;
+    for(let child=node.firstChild;child;child=child.nextSibling)visit(child);
+  }
+  // Wait for page-specific dictionaries to read their original labels first.
+  let scheduled=false;
+  function scheduleLabels(){
+    if(scheduled)return;
+    scheduled=true;
+    setTimeout(()=>{scheduled=false;localize();},0);
+  }
+  function setLocale(){
+    const locale=marketFor(current.language)[2];
+    if(document.documentElement.lang!==locale)document.documentElement.lang=locale;
+  }
+  function localize(){
+    setLocale();
+    visit(root);
+    const title=document.querySelector('title');
+    if(title)visit(title);
+  }
+  // Page renderers replace small subtrees after a search, navigation or data refresh.
+  // Keep English source text per node to support multiple switches without reloading a form.
+  const observer=new MutationObserver(records=>{
+    const pending=new Set();
+    for (const r of records){
+      if(r.type==='childList'){for (const node of r.addedNodes)pending.add(node);}
+      else if(r.type==='attributes'){
+        if(r.target===document.documentElement){if(selected)setLocale();}
+        else if(r.target.isConnected&&!r.target.closest(skip))apply(r.target,r.attributeName);
+      }else pending.add(r.target);
+    }
+    for (const node of pending) {
+      if(!node.isConnected||pending.has(node.parentNode)||node.parentElement?.closest(skip))continue;
+      if(node.nodeType===3&&node.parentElement?.tagName==='TEXTAREA')continue;
+      visit(node);
+    }
+  });
+  observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs});
+  if(document.querySelector('title'))observer.observe(document.querySelector('title'),{childList:true,characterData:true,subtree:true});
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  if(selected)scheduleLabels();
+})
+({"(Sweden). All rights reserved.":["(Sverige). Alla rättigheter förbehållna.","(Sverige). Alle rettigheter forbeholdt.","(Sverige). Alle rettigheder forbeholdes.","(Ruotsi). Kaikki oikeudet pidätetään."],"(United States) &":["(USA) och","(USA) og","(USA) og","(Yhdysvallat) ja"],"01 / Personal item":["01 / Personlig tillhörighet","01 / Personlig eiendel","01 / Personlig genstand","01 / Henkilökohtainen tavara"],"01 · AIRPORT":["01 · Flygplats","01 · Flyplass","01 · Lufthavn","01 · Lentoasema"],"02 / Cabin baggage":["02 / Handbagage","02 / Håndbagasje","02 / Håndbagage","02 / Käsimatkatavarat"],"02 · COMPARE":["02 · Jämför","02 · Sammenlign","02 · Sammenlign","02 · Vertaa"],"03 / Checked baggage":["03 / Incheckat bagage","03 / Innsjekket bagasje","03 / Indchecket bagage","03 / Ruumaan menevät matkatavarat"],"03 · CONFIRM":["03 · Bekräfta","03 · Bekreft","03 · Bekræft","03 · Vahvista"],"03 · STAY":["03 · Boende","03 · Opphold","03 · Ophold","03 · Majoitus"],"04 / Special baggage":["04 / Specialbagage","04 / Spesialbagasje","04 / Specialbagage","04 / Erikoismatkatavarat"],"04 · GROUND":["04 · Marktransport","04 · Bakketransport","04 · Landtransport","04 · Maakulkuyhteydet"],"1.25× earn rate":["1,25× poäng","1,25× poeng","1,25× point","1,25× pisteet"],"1.5× earn rate":["1,5× poäng","1,5× poeng","1,5× point","1,5× pisteet"],"1× earn rate":["1× poäng","1× poeng","1× point","1× pisteet"],"2× earn rate":["2× poäng","2× poeng","2× point","2× pisteet"],"A SKANDI Customer Service agent can now join this conversation.":["En medarbetare på SKANDIs kundservice kan nu ansluta till chatten.","En medarbeider i SKANDIs kundeservice kan nå bli med i samtalen.","En medarbejder fra SKANDIs kundeservice kan nu deltage i samtalen.","SKANDIn asiakaspalvelija voi nyt liittyä keskusteluun."],"A SKANDI GROUP MEMBER":["En del av SKANDI Group","En del av SKANDI Group","En del af SKANDI Group","Osa SKANDI Groupia"],"About":["Om oss","Om oss","Om os","Tietoa meistä"],"About SKANDI":["Om SKANDI","Om SKANDI","Om SKANDI","Tietoa SKANDIsta"],"Accessibility":["Tillgänglighet","Tilgjengelighet","Tilgængelighed","Saavutettavuus"],"Accessibility Statement":["Tillgänglighetsredogörelse","Tilgjengelighetserklæring","Tilgængelighedserklæring","Saavutettavuusseloste"],"Address":["Adress","Adresse","Adresse","Osoite"],"Adult":["Vuxen","Voksen","Voksen","Aikuinen"],"Adults":["Vuxna","Voksne","Voksne","Aikuiset"],"Airline":["Flygbolag","Flyselskap","Flyselskab","Lentoyhtiö"],"Airlines":["Flygbolag","Flyselskaper","Flyselskaber","Lentoyhtiöt"],"Airport Transfer":["Flygplatstransfer","Flyplasstransport","Lufthavnstransfer","Lentokenttäkuljetus"],"Airports":["Flygplatser","Flyplasser","Lufthavne","Lentoasemat"],"Alexandra customer support":["Kundservice med Alexandra","Kundeservice med Alexandra","Kundeservice med Alexandra","Alexandran asiakaspalvelu"],"All":["Alla","Alle","Alle","Kaikki"],"Applications use the same recruiting domain as SKANDI SuccessFactors.":["Ansökningar hanteras i samma rekryteringssystem som SKANDI SuccessFactors.","Søknader behandles i samme rekrutteringssystem som SKANDI SuccessFactors.","Ansøgninger behandles i samme rekrutteringssystem som SKANDI SuccessFactors.","Hakemukset käsitellään samassa rekrytointijärjestelmässä kuin SKANDI SuccessFactors."],"Apply":["Använd","Bruk","Anvend","Käytä"],"Arrival":["Ankomst","Ankomst","Ankomst","Saapuminen"],"Arrival Airport":["Ankomstflygplats","Ankomstflyplass","Ankomstlufthavn","Saapumislentoasema"],"Ask Alexandra":["Fråga Alexandra","Spør Alexandra","Spørg Alexandra","Kysy Alexandralta"],"Back":["Tillbaka","Tilbake","Tilbage","Takaisin"],"Baggage":["Bagage","Bagasje","Bagage","Matkatavarat"],"Baggage allowance":["Tillåtet bagage","Tillatt bagasje","Tilladt bagage","Sallittu matkatavaramäärä"],"Baggage tag":["Bagage tag","Bagasje tag","Bagagemærke","Matkatavaroiden tunniste"],"Baggage Type":["Typ av bagage","Bagasjetype","Bagagetype","Matkatavaroiden tyyppi"],"Before you travel":["Innan du reser","Før du reiser","Før du rejser","Ennen matkaa"],"Book":["Boka","Bestill","Book","Varaa"],"Book & travel":["Boka och res","Bestill og reis","Book og rejs","Varaa ja matkusta"],"Book a trip":["Boka en resa","Bestill en reise","Book en rejse","Varaa matka"],"Booking reference":["Bokningsnummer","Bestillingsnummer","Bookingnummer","Varausnumero"],"Booking Reference / PNR":["Bokningsreferens / PNR","Bestillingsreferanse / PNR","Bookingreference / PNR","Varaustunnus / PNR"],"Booking terms":["Bokningsvillkor","Bestillingsvilkår","Bookingbetingelser","Varausehdot"],"Brand / distinguishing features":["Brand / särskiljande funktioner","Merke / skille funksjoner","Mærke / kendetegn","Merkki / erottavat ominaisuudet"],"Cancel":["Avbryt","Avbryt","Annuller","Peruuta"],"Car rental":["Hyrbil","Leiebil","Billeje","Autonvuokraus"],"Careers":["Jobba hos oss","Jobb hos oss","Job hos os","Työpaikat"],"Carry-on":["Handbagage","Håndbagasje","Håndbagage","Käsimatkatavarat"],"Category":["Kategori","Kategori","Kategori","Luokka"],"Certified Travel System":["Certifierat resesystem","Sertifisert reisesystem","Certificeret rejsesystem","Varmennettu matkustusjärjestelmä"],"Change":["Ändra","Endre","Skift","Vaihda"],"Change market":["Byt marknad","Bytt marked","Skift marked","Vaihda markkina-aluetta"],"Chat with Alexandra":["Chatta med Alexandra","Chat med Alexandra","Chat med Alexandra","Keskustele Alexandran kanssa"],"Children":["Barn","Barn","Børn","Lapset"],"Choose":["Välj","Velg","Vælg","Valitse"],"City":["Stad","By","By","Kaupunki"],"City or airport":["Stad eller flygplats","By eller flyplass","By eller lufthavn","Kaupunki tai lentoasema"],"Clear":["Rensa","Tøm","Ryd","Tyhjennä"],"Clear filters":["Rensa filter","Fjern filtre","Ryd filtre","Tyhjennä suodattimet"],"Close":["Stäng","Lukk","Luk","Sulje"],"Close menu":["Stäng meny","Lukk meny","Luk menu","Sulje valikko"],"Close search":["Stäng sökning","Lukk søk","Luk søgning","Sulje haku"],"Close settings":["Nära inställningar","Lukk innstillinger","Luk indstillinger","Sulje asetukset"],"Close SKANDI Club login":["Nära SKANDI Club inloggning","Lukk SKANDI Club-innlogging","Luk SKANDI Club login","Sulje SKANDI-klubin kirjautuminen"],"Color":["Färg","Farge","Farve","Väri"],"Connecting to Alexandra…":["Ansluter till Alexandra…","Kobler til Alexandra…","Opretter forbindelse til Alexandra…","Yhdistetään Alexandraan…"],"Contact support":["Kontakta kundservice","Kontakt kundeservice","Kontakt kundeservice","Ota yhteyttä asiakaspalveluun"],"Continue":["Fortsätt","Fortsett","Fortsæt","Jatka"],"Continue to payment":["Fortsätt till betalning","Fortsett til betaling","Fortsæt til betaling","Jatka maksuun"],"Cookie preferences":["Cookieinställningar","Innstillinger for informasjonskapsler","Cookieindstillinger","Evästeasetukset"],"Cookies":["Kakor","Informasjonskapsler","Cookies","Evästeet"],"Country":["Land","Land","Land","Maa"],"Cruises":["Kryssningar","Cruise","Krydstogter","Risteilyt"],"Currency":["Valuta","Valuta","Valuta","Valuutta"],"Date":["Datum","Dato","Dato","Päivä"],"Dates":["Datum","Datoer","Datoer","Päivämäärät"],"Departure":["Avresa","Avreise","Afrejse","Lähtö"],"Departure Airport":["Avreseflygplats","Avreiseflyplass","Afrejselufthavn","Lähtölentoasema"],"Describe what happened or what you need.":["Beskriv vad som hände eller vad du behöver.","Beskriv hva som skjedde eller hva du trenger.","Beskriv, hvad der skete, eller hvad du har brug for.","Kuvaile, mitä tapahtui tai mitä tarvitset."],"Description":["Beskrivning","Beskrivelse","Beskrivelse","Kuvaus"],"Destination":["Resmål","Reisemål","Rejsemål","Matkakohde"],"Destinations":["Resmål","Reisemål","Rejsemål","Matkakohteet"],"Destinations & hotels":["Resmål och hotell","Reisemål og hoteller","Rejsemål og hoteller","Matkakohteet ja hotellit"],"Details":["Detaljer","Detaljer","Detaljer","Tiedot"],"Digital Customer Service Agent":["Digital kundservicemedarbetare","Digital kundebehandler","Digital kundeservicemedarbejder","Digitaalinen asiakaspalvelija"],"Dismiss Alexandra’s greeting":["Stäng Alexandras hälsning","Lukk Alexandras hilsen","Luk Alexandras hilsen","Sulje Alexandran tervehdys"],"Done":["Klar","Ferdig","Færdig","Valmis"],"e.g. 33, 31, 7, 1":["t.ex. 33, 31, 7, 1","f.eks. 33, 31, 7, 1","f.eks. 33, 31, 7, 1","esim. 33, 31, 7, 1"],"e.g. Stockholm, Sweden":["t.ex. Stockholm, Sverige","f.eks. Stockholm, Sverige","f.eks. Stockholm, Sverige","esim. Tukholma, Ruotsi"],"e.g. Swedish":["t.ex. svenska","f.eks. norsk","f.eks. dansk","esim. suomi"],"Edit":["Ändra","Rediger","Rediger","Muokkaa"],"Email":["E-post","E-post","E-mail","Sähköposti"],"Email address":["E-postadress","E-postadresse","E-mailadresse","Sähköpostiosoite"],"EUR - Euro (€)":["EUR - Euro (€)","EUR - Euro (€)","EUR - Euro (€)","Euroa (euroa)"],"Experiences":["Upplevelser","Opplevelser","Oplevelser","Elämykset"],"Explore":["Utforska","Utforsk","Udforsk","Tutustu"],"Explore SKANDI Travels":["Utforska SKANDI Travels","Utforsk SKANDI Travels","Udforsk SKANDI Travels","Tutustu SKANDI Travelsiin"],"Favorites":["Favoriter","Favoritter","Favoritter","Suosikit"],"Filter":["Filtrera","Filtrer","Filtrér","Suodata"],"Filters":["Filter","Filtre","Filtre","Suodattimet"],"First name":["Förnamn","Fornavn","Fornavn","Etunimi"],"Flight":["Flyg","Fly","Fly","Lento"],"Flight number":["Flygnummer","Flynummer","Flynummer","Lennon numero"],"Flight status":["Flygstatus","Flystatus","Flystatus","Lennon tila"],"Flights":["Flyg","Fly","Fly","Lennot"],"Forgot?":["Glömt?","Glemt?","Glemt?","Unohditko?"],"From":["Från","Fra","Fra","Mistä"],"Full name":["Fullständigt namn","Fullt navn","Fulde navn","Koko nimi"],"General Question":["Allmän fråga","Generelt spørsmål","Generelt spørgsmål","Yleinen kysymys"],"General Support":["Allmän support","Generell hjelp","Generel hjælp","Yleinen tuki"],"Get SKANDI Travel offers and travel inspiration":["Få erbjudanden och reseinspiration från SKANDI","Få tilbud og reiseinspirasjon fra SKANDI","Få tilbud og rejseinspiration fra SKANDI","Tilaa SKANDIn matkatarjoukset ja matkavinkit"],"Global Routing Paths":["Globala resvägar","Globale reiseruter","Globale rejseruter","Maailman reitit"],"Guests":["Gäster","Gjester","Gæster","Vieraat"],"Have you already filed a PIR?":["Har du redan lämnat in en PIR?","Har du allerede skrevet en PIR?","Har du allerede indgivet en PIR?","Oletko jo tehnyt PIR:n?"],"Help":["Hjälp","Hjelp","Hjælp","Ohjeet"],"Help center":["Hjälpcenter","Hjelpesenter","Hjælpecenter","Ohjekeskus"],"Home":["Hem","Hjem","Hjem","Etusivu"],"Hotel":["Hotell","Hotell","Hotel","Hotelli"],"Hotels":["Hotell","Hoteller","Hoteller","Hotellit"],"How can I help with your trip?":["Hur kan jag hjälpa dig med resan?","Hvordan kan jeg hjelpe deg med reisen?","Hvordan kan jeg hjælpe dig med rejsen?","Miten voin auttaa matkasi kanssa?"],"Image credits":["Bildkällor","Bildekilder","Billedkilder","Kuvalähteet"],"Infants":["Spädbarn","Spedbarn","Spædbørn","Vauvat"],"Information Center":["Informationscenter","Informasjonssenter","Informationscenter","Tietokeskus"],"Join Club":["Bli medlem","Bli medlem","Bliv medlem","Liity jäseneksi"],"Join SKANDI Club":["Gå med i SKANDI Club","Bli med i SKANDI Club","Bliv medlem af SKANDI Club","Liity SKANDI Clubiin"],"Language":["Språk","Språk","Sprog","Kieli"],"Language & Currency":["Språk och valuta","Språk og valuta","Sprog og valuta","Kieli ja valuutta"],"Language and currency":["Språk och valuta","Språk og valuta","Sprog og valuta","Kieli ja valuutta"],"Last chance":["Sista chansen","Siste sjanse","Sidste chance","Viimeinen tilaisuus"],"Last name":["Efternamn","Etternavn","Efternavn","Sukunimi"],"Learn more":["Läs mer","Les mer","Læs mere","Lue lisää"],"Legal":["Juridisk information","Juridisk informasjon","Juridiske oplysninger","Oikeudelliset tiedot"],"Loading navigation…":["Laddar menyn…","Laster inn menyen…","Indlæser menuen…","Ladataan valikkoa…"],"Loading...":["Laddar…","Laster inn…","Indlæser…","Ladataan…"],"Loading…":["Laddar…","Laster inn…","Indlæser…","Ladataan…"],"Log in":["Logga in","Logg inn","Log ind","Kirjaudu sisään"],"Log In to My Club":["Logga in på Min klubb","Logg inn på Min klubb","Log ind på Min klub","Kirjaudu klubiin"],"Log out":["Logga ut","Logg ut","Log ud","Kirjaudu ulos"],"Login":["Logga in","Logg inn","Log ind","Kirjaudu"],"Logout":["Logga ut","Logg ut","Log ud","Kirjaudu ulos"],"Main navigation":["Huvudmeny","Hovedmeny","Hovedmenu","Päävalikko"],"Manage your booking":["Hantera din bokning","Administrer bestillingen din","Administrer din booking","Hallitse varaustasi"],"Member":["Medlem","Medlem","Medlem","Jäsen"],"Menu":["Meny","Meny","Menu","Valikko"],"Message to Alexandra":["Meddelande till Alexandra","Melding til Alexandra","Besked til Alexandra","Viesti Alexandralle"],"Minimize chat":["Minimera chatten","Minimer chatten","Minimér chat","Pienennä keskustelu"],"Mobile navigation":["Mobilmeny","Mobilmeny","Mobilmenu","Mobiilivalikko"],"More":["Mer","Mer","Mere","Lisää"],"More information":["Mer information","Mer informasjon","Flere oplysninger","Lisätietoja"],"My Club":["Min klubb","Min klubb","Min klub","Oma klubi"],"My Profile":["Min profil","Min profil","Min profil","Oma profiili"],"My SKANDI":["Mitt SKANDI","Min SKANDI","Mit SKANDI","Oma SKANDI"],"My trip":["Min resa","Min reise","Min rejse","Oma matka"],"My trip & travel info":["Min resa och reseinformation","Min reise og reiseinfo","Min rejse og rejseinfo","Oma matka ja matkatiedot"],"My Trips":["Mina resor","Mine reiser","Mine rejser","Omat matkat"],"Navigation":["Navigering","Navigasjon","Navigation","Navigointi"],"Navigation menu":["Navigeringsmeny","Navigasjonsmeny","Navigationsmenu","Navigointivalikko"],"Newsroom":["Pressrum","Presserom","Presserum","Uutishuone"],"Next":["Nästa","Neste","Næste","Seuraava"],"Night":["Natt","Natt","Nat","Yö"],"No":["Nej","Nei","Nej","Ei"],"No navigation is available for this session.":["Ingen navigering är tillgänglig för denna session.","Ingen navigering er tilgjengelig for denne sesjonen.","Der er ingen navigation til rådighed for denne session.","Tätä istuntoa varten ei ole navigointia."],"One way":["Enkelresa","Én vei","Enkeltrejse","Menomatka"],"Open":["Öppna","Åpne","Åbn","Avaa"],"Open Login":["Öppna inloggning","Åpne innlogging","Åbn login","Avaa kirjautuminen"],"Open menu":["Öppna meny","Åpne meny","Åbn menu","Avaa valikko"],"Open My Profile":["Öppna Min profil","Åpne Min profil","Åbn Min profil","Avaa oma profiili"],"Operating airline":["Flygbolag som utför flygningen","Opererende flyselskap","Udførende flyselskab","Lennon operoiva yhtiö"],"Optional":["Valfritt","Valgfritt","Valgfrit","Valinnainen"],"Other":["Annat","Annet","Andet","Muu"],"Our destinations":["Våra resmål","Våre reisemål","Vores rejsemål","Matkakohteemme"],"Overview":["flight-info","services","transport","routes"],"Packages":["Paketresor","Pakkereiser","Pakkerejser","Pakettimatkat"],"Passengers":["Passagerare","Passasjerer","Passagerer","Matkustajat"],"Passport & Visa":["Pass och visum","Pass og visum","Pas og visum","Passi ja viisumi"],"Password":["Lösenord","Passord","Adgangskode","Salasana"],"Payment":["Betalning","Betaling","Betaling","Maksu"],"Phone":["Telefon","Telefon","Telefon","Puhelin"],"PIR Number":["PIR-nummer","PIR-nummer","PIR-nummer","PIR-numero"],"Points":["Poäng","Poeng","Point","Pisteet"],"Policies":["Policyer","Retningslinjer","Politikker","Käytännöt"],"Preferences & Channels":["Inställningar och kanaler","Innstillinger og kanaler","Indstillinger og kanaler","Asetukset ja kanavat"],"Previous":["Föregående","Forrige","Forrige","Edellinen"],"Privacy Policy":["Integritetspolicy","Personvernerklæring","Privatlivspolitik","Tietosuojakäytäntö"],"Products":["Produkter","Produkter","Produkter","Tuotteet"],"Read more":["Läs mer","Les mer","Læs mere","Lue lisää"],"Ready":["Klar","Klar","Klar","Valmis"],"Receive destination guides, SKANDI Collections updates.":["Få resguider och nyheter om SKANDI Collection.","Få reiseguider og nytt om SKANDI Collection.","Få rejseguider og nyt om SKANDI Collection.","Saat kohdeoppaita ja SKANDI Collectionin uutisia."],"Regional Parameters":["Regionala parametrar","Regionale parametre","Regionale parametre","Alueelliset muuttujat"],"Remove":["Ta bort","Fjern","Fjern","Poista"],"Rent a Car":["Hyr bil","Lei bil","Lej bil","Vuokraa auto"],"Required":["Obligatoriskt","Obligatorisk","Påkrævet","Pakollinen"],"Return":["Hemresa","Hjemreise","Hjemrejse","Paluu"],"Room type":["Rumstyp","Romtype","Værelsestype","Huonetyyppi"],"Rooms":["Rum","Rom","Værelser","Huoneet"],"Round trip":["Tur och retur","Tur-retur","Tur-retur","Meno-paluu"],"Run search":["Sök","Søk","Søg","Hae"],"Save":["Spara","Lagre","Gem","Tallenna"],"Saved":["Sparad","Lagret","Gemt","Tallennettu"],"Search":["Sök","Søk","Søg","Hae"],"Search SKANDI website":["Sök på SKANDI","Søk på SKANDI","Søg på SKANDI","Hae SKANDIn sivustolta"],"Search SKANDI...":["Sök på SKANDI…","Søk på SKANDI…","Søg på SKANDI…","Hae SKANDIn sivustolta…"],"Search trips":["Sök resor","Søk etter reiser","Søg rejser","Hae matkoja"],"SEK - Krona (kr)":["SEK - Krona (kr)","kr - Krona (kr)","SEK - Krona (kr)","SEK - Krona (kr)"],"Select":["Välj","Velg","Vælg","Valitse"],"Select return":["Välj hemresa","Velg hjemreise","Vælg hjemrejse","Valitse paluu"],"Selected":["Vald","Valgt","Valgt","Valittu"],"Send":["Skicka","Send","Send","Lähetä"],"Shipping":["Frakt","Frakt","Levering","Toimitus"],"Show more":["Visa fler","Vis flere","Vis flere","Näytä lisää"],"Sign in":["Logga in","Logg inn","Log ind","Kirjaudu sisään"],"Sign in to open your saved favorites.":["Logga in för att se dina favoriter.","Logg inn for å se favorittene dine.","Log ind for at se dine favoritter.","Kirjaudu sisään nähdäksesi suosikkisi."],"Sign out":["Logga ut","Logg ut","Log ud","Kirjaudu ulos"],"Sign up":["Registrera dig","Registrer deg","Tilmeld dig","Rekisteröidy"],"SKANDI Club sign in":["Logga in på SKANDI Club","Logg inn på SKANDI Club","Log ind på SKANDI Club","Kirjaudu SKANDI Clubiin"],"SKANDI Customer Service":["SKANDIs kundservice","SKANDIs kundeservice","SKANDIs kundeservice","SKANDIn asiakaspalvelu"],"SKANDI footer":["SKANDIs sidfot","SKANDIs bunntekst","SKANDIs sidefod","SKANDIn alatunniste"],"SKANDI home":["SKANDIs startsida","SKANDIs startside","SKANDIs forside","SKANDIn etusivu"],"SKANDI mobile navigation":["SKANDIs mobilmeny","SKANDIs mobilmeny","SKANDIs mobilmenu","SKANDIn mobiilivalikko"],"SKANDI Support Chat":["SKANDIs supportchatt","SKANDIs kundechat","SKANDIs supportchat","SKANDIn tukikeskustelu"],"SKANDI TRAVELS mobile navigation":["Mobilmeny för SKANDI Travels","Mobilmeny for SKANDI Travels","Mobilmenu for SKANDI Travels","SKANDI Travelsin mobiilivalikko"],"SKANDI Travels wave":["SKANDI Travels våg","SKANDI Travels-bølgen","SKANDI Travels-bølgen","SKANDI Travelsin aalto"],"Social":["Sociala medier","Sosiale medier","Sociale medier","Sosiaalinen media"],"Sort by":["Sortera efter","Sorter etter","Sortér efter","Lajitteluperuste"],"Special assistance":["Särskild assistans","Spesiell assistanse","Særlig assistance","Erityisavustus"],"Staff login":["Personalinloggning","Ansattinnlogging","Medarbejderlogin","Henkilökunnan kirjautuminen"],"Status":["Status","Status","Status","Tila"],"Subject":["Ämne","Emne","Emne","Aihe"],"Submit Request":["Skicka ärende","Send henvendelse","Send anmodning","Lähetä pyyntö"],"Subscribe":["Prenumerera","Abonner","Tilmeld","Tilaa"],"Subscribe to destination news and travel offers.":["Prenumerera på nyheter om resmål och reseerbjudanden.","Abonner på reisemålsnyheter og tilbud.","Tilmeld dig nyheder om rejsemål og tilbud.","Tilaa kohdeuutisia ja matkatarjouksia."],"Support request":["Supportärende","Kundesak","Supportanmodning","Tukipyyntö"],"Tax included":["Inklusive skatt","Inkludert avgift","Inkl. skat","Sisältää verot"],"The magazine opens here with cover-to-cover page turning. Drag a page corner, swipe, or use the reader controls.":["Bläddra i magasinet genom att dra i ett hörn, svepa eller använda läsarens knappar.","Bla i magasinet ved å dra i et hjørne, sveipe eller bruke knappene i leseren.","Bladr i magasinet ved at trække i et hjørne, swipe eller bruge læserens knapper.","Selaa lehteä vetämällä sivun kulmasta, pyyhkäisemällä tai käyttämällä lukijan painikkeita."],"The menu could not open. Please try again.":["Det gick inte att öppna menyn. Försök igen.","Kunne ikke åpne menyen. Prøv igjen.","Menuen kunne ikke åbnes. Prøv igen.","Valikkoa ei voitu avata. Yritä uudelleen."],"Time":["Tid","Tid","Tid","Aika"],"To":["Till","Til","Til","Minne"],"Today":["I dag","I dag","I dag","Tänään"],"Tomorrow":["I morgon","I morgen","I morgen","Huomenna"],"Topic":["Ämne","Tema","Emne","Aihe"],"Total":["Totalt","Totalt","I alt","Yhteensä"],"Tours & Activities":["Utflykter och aktiviteter","Utflukter og aktiviteter","Udflugter og aktiviteter","Retket ja aktiviteetit"],"Tours and activities":["Utflykter och aktiviteter","Utflukter og aktiviteter","Udflugter og aktiviteter","Retket ja aktiviteetit"],"Transfers":["Transfer","Transport","Transfer","Kuljetukset"],"Travel assistant":["Reseassistent","Reiseassistent","Rejseassistent","Matka-avustaja"],"Travel documents":["Resehandlingar","Reisedokumenter","Rejsedokumenter","Matkustusasiakirjat"],"Travel help":["Hjälp med resan","Reisehjelp","Rejsehjælp","Apua matkalle"],"Travel Info":["Reseinformation","Reiseinfo","Rejseinfo","Matkatiedot"],"Travel information":["Reseinformation","Reiseinformasjon","Rejseinformation","Matkatiedot"],"Travel inspiration from SKANDI":["Reseinspiration från SKANDI","Reiseinspirasjon fra SKANDI","Rejseinspiration fra SKANDI","Matkainspiraatiota SKANDIlta"],"Travel insurance":["Reseförsäkring","Reiseforsikring","Rejseforsikring","Matkavakuutus"],"Traveler details":["Resenärsuppgifter","Reiseopplysninger","Rejsendeoplysninger","Matkustajan tiedot"],"Travelers":["Resenärer","Reisende","Rejsende","Matkustajat"],"Travellers":["Resenärer","Reisende","Rejsende","Matkustajat"],"Trips":["Resor","Reiser","Rejser","Matkat"],"Try again":["Försök igen","Prøv igjen","Prøv igen","Yritä uudelleen"],"Type a message…":["Skriv ett meddelande…","Skriv en melding…","Skriv en besked…","Kirjoita viesti…"],"USD - Dollar ($)":["USD - Dollar ($)","USD - Dollar ($)","USD - Dollar ($)","USD - Dollari ($)"],"VOY Magazine":["Resemagasinet VOY","Reisemagasinet VOY","Rejsemagasinet VOY","Matkalehti VOY"],"Website Disclaimer":["Ansvarsfriskrivning","Ansvarsfraskrivelse","Ansvarsfraskrivelse","Vastuuvapauslauseke"],"What do you need help with?":["Vad behöver du hjälp med?","Hva trenger du hjelp med?","Hvad har du brug for hjælp til?","Missä tarvitset apua?"],"Where would you like to go next?":["Vart vill du resa härnäst?","Hvor vil du reise neste gang?","Hvor vil du rejse hen næste gang?","Minne haluaisit matkustaa seuraavaksi?"],"Write your message":["Skriv ditt meddelande","Skriv meldingen din","Skriv din besked","Kirjoita viestisi"],"Yes":["Ja","Ja","Ja","Kyllä"],"Yesterday":["I går","I går","I går","Eilen"],"Your booking":["Din bokning","Din bestilling","Din booking","Varauksesi"],"Your email address":["Din e-postadress","Din e-postadresse","Din e-mailadresse","Sähköpostiosoitteesi"],"Your message was saved to the support case.":["Ditt meddelande sparades till supportärendet.","Meldingen din ble lagret i støttesaken.","Din besked blev gemt i støttesagen.","Viestisi tallennettiin tukitapaukseen."],"Your order":["Din beställning","Bestillingen din","Din ordre","Tilauksesi"],"Your trip":["Din resa","Din reise","Din rejse","Matkasi"],"ZIP code":["Postnummer","Postnummer","Postnummer","Postinumero"],"Accessibility directory":["Tillgänglighetskatalog","Tilgjengelighetsmappe","Tilgængelighedsmappe","Esteettömyyshakemisto"],"Accessibility is property-specific. Check any stored information about step-free access, lifts, adapted rooms and accessible facilities, then confirm critical requirements directly with the hotel.":["Tillgänglighet är fastighetsspecifik. Kontrollera all lagrad information om stegfri åtkomst, hissar, anpassade rum och tillgängliga faciliteter, bekräfta sedan kritiska krav direkt med hotellet.","Tilgjengelighet er eiendomsspesifikk. Sjekk alle lagrede opplysninger om trinnfri tilgang, heis, tilpassede rom og tilgjengelige fasiliteter, og bekreft kritiske krav direkte med hotellet.","Tilgængelighed er property- specifik. Tjek alle lagrede oplysninger om step-fri adgang, elevatorer, tilpassede værelser og tilgængelige faciliteter, derefter bekræfte kritiske krav direkte med hotellet.","Saavutettavuus on kiinteistökohtaista. Tarkista kaikki tallennetut tiedot portaittaisesta kulusta, hisseistä, mukautetuista huoneista ja esteettömistä tiloista ja vahvista kriittiset vaatimukset suoraan hotellin kanssa."],"Accessible accommodation":["Tillgängligt boende","Tilgjengelig overnatting","Tilgængelig indkvartering","Esteetön majoitus"],"Activities":["Aktiviteter","Aktiviteter","Aktiviteter","Aktiviteetit"],"Activity":["Aktivitet","Aktivitet","Aktivitet","Toiminto"],"Airport":["Flygplats","Flyplass","Lufthavn","Lentoasema"],"Airport assistance may include help through the terminal, security, boarding and arrival. If you use your own wheelchair or mobility aid, confirm handling requirements and any battery restrictions with the operating airline.":["Flygplatsassistans kan omfatta hjälp via terminalen, säkerheten, ombordstigningen och ankomsten. Om du använder din egen rullstol eller mobilitetshjälp kan du bekräfta hanteringskraven och eventuella batteribegränsningar med det operativa flygbolaget.","Flyplasshjelp kan omfatte hjelp gjennom terminalen, sikkerhet, ombordstigning og ankomst. Hvis du bruker din egen rullestol eller mobilitetshjelp, bekrefte håndteringskrav og eventuelle batteribegrensninger med det driftsselskapet.","Lufthavnsassistance kan omfatte hjælp gennem terminal, sikkerhed, boarding og ankomst. Hvis du bruger din egen kørestol eller mobilitetshjælp, skal du bekræfte håndteringskravene og eventuelle batteribegrænsninger med det operationelle flyselskab.","Lentoaseman apu voi sisältää apua terminaalin, turvallisuuden, lennolle pääsyn ja saapumisen kautta. Jos käytät omaa pyörätuolia tai liikkumisapua, vahvista käsittelyvaatimukset ja mahdolliset paristorajoitukset toimivan lentoyhtiön kanssa."],"Arrange assistance as early as possible.":["Ordna assistans så tidigt som möjligt.","Arranger hjelp så tidlig som mulig.","Arranger assistance så tidligt som muligt.","Järjestä apu mahdollisimman aikaisin."],"Arrange it as early as you can and follow the operating airline's instructions. Some aviation assistance services use an advance-notice window of up to 48 hours, while other requests can have different deadlines.":["Ordna det så tidigt du kan och följ det operativa flygbolagets anvisningar. Vissa flyghjälpstjänster använder ett förhandsmeddelandefönster på upp till 48 timmar, medan andra förfrågningar kan ha olika tidsfrister.","Arranger det så tidlig du kan og følg flyselskapets instruksjoner. Noen flyhjelpstjenester bruker et forhåndsnotisvindu på opptil 48 timer, mens andre forespørsler kan ha ulike tidsfrister.","Arranger det så tidligt som du kan, og følg de operationelle flyselskaber instruktioner. Nogle luftfartstjenester bruger en advance-varsel vindue på op til 48 timer, mens andre anmodninger kan have forskellige frister.","Järjestä se niin aikaisin kuin voit ja noudata liikennöivän lentoyhtiön ohjeita. Jotkut lentoliikenteen tukipalvelut käyttävät jopa 48 tunnin ennakkoilmoitusikkunaa, kun taas toisilla pyynnöillä voi olla erilaiset määräajat."],"Assistance":["Assistans","Assistanse","Assistance","Avustus"],"Assistance can involve more than the flight. Airport teams, operating airlines, hotels and ground-transfer providers may each have their own process or facilities.":["Stöd kan innebära mer än flygningen. Flygplatslag, driftflygbolag, hotell och marköverföringsleverantörer kan var och en ha sin egen process eller anläggningar.","Hjelp kan omfatte mer enn flyvningen. Flyplassteam, flyselskaper, hoteller og tjenesteytere kan ha egen prosess eller fasiliteter.","Assistancen kan omfatte mere end flyvningen. Lufthavnsteams, flyselskaber, hoteller og ground transfer-udbydere kan hver have deres egen proces eller faciliteter.","Tuki voi koskea enemmän kuin lento. Lentoasematiimit, toimivat lentoyhtiöt, hotellit ja maasiirtojen tarjoajat voivat kullakin olla omat prosessinsa tai tilat."],"Assistance can span every handoff.":["Hjälp kan spänna över varje handoff.","Assistance kan omfatte alle avleveringer.","Assistancen kan strække sig over alle tømmermænd.","Apu voi kattaa kaiken."],"Before requesting assistance.":["Innan du begär hjälp.","Før du ber om hjelp.","Før du beder om hjælp.","Ennen avun pyytämistä."],"Can I travel with medication or medical equipment?":["Kan jag resa med medicin eller medicinsk utrustning?","Kan jeg reise med medisin eller medisinsk utstyr?","Kan jeg rejse med medicin eller medicinsk udstyr?","Voinko matkustaa lääkkeiden tai lääketieteellisten laitteiden kanssa?"],"Check accessibility across your journey.":["Kontrollera tillgänglighet över din resa.","Sjekk tilgjengelighet på tvers av reisen din.","Tjek tilgængelighed på tværs af din rejse.","Tarkista esteettömyys koko matkan ajan."],"Check published accessibility":["Kontrollera publicerad tillgänglighet","Sjekk tilgjengelighet","Tjek offentliggjort tilgængelighed","Julkaistu esteettömyystarkistus"],"Check the published provider information below for your specific journey.":["Kolla den publicerade leverantörsinformationen nedan för din specifika resa.","Sjekk informasjon om den publiserte leverandøren nedenfor for din spesifikke reise.","Tjek den publicerede udbyder oplysninger nedenfor for din specifikke rejse.","Tarkista alla olevat julkaistut tiedot tietystä matkastasi."],"Choose a travel component to see its published wheelchair, accessibility, mobility, medical and other special-assistance information.":["Välj en resekomponent för att se dess publicerade rullstol, tillgänglighet, rörlighet, medicinsk och annan specialassistansinformation.","Velg en reisekomponent for å se sin publiserte rullestol, tilgjengelighet, mobilitet, medisinsk og annen spesialhjelpsinformasjon.","Vælg en rejsekomponent for at se dens offentliggjorte kørestol, tilgængelighed, mobilitet, medicinsk og anden special- assistance information.","Valitse matkustuskomponentti nähdäksesi sen julkaistun pyörätuolin, esteettömyyden, liikkuvuuden, lääketieteellisen ja muun erityisavun tiedot."],"Choose another travel component or check again after provider information is updated.":["Välj en annan resekomponent eller kontrollera igen efter att leverantörsinformationen har uppdaterats.","Velg en annen reisekomponent eller sjekk igjen etter at leverandørinformasjonen er oppdatert.","Vælg en anden rejsekomponent eller tjek igen, efter du har opdateret oplysninger om udbyderen.","Valitse toinen matkakomponentti tai tarkista uudelleen sen jälkeen, kun palveluntarjoajan tiedot on päivitetty."],"Common questions":["Vanliga frågor","Vanlige spørsmål","Fælles spørgsmål","Yhteiset kysymykset"],"Find a provider or place":["Hitta en leverantör eller plats","Finn en leverandør eller sted","Find en udbyder eller et sted","Etsi tarjoaja tai paikka"],"Guidance is loading":["Vägledning laddar","Veiledning er å laste","Vejledningen er læsning","Ohjaus on lastausta"],"Important:":["Viktigt:","Viktig:","Vigtigt:","Tärkeää:"],"information":["Information om information","Informasjon","information","tiedot"],"information is currently stored.":["information lagras för närvarande.","Informasjon lagres i dag.","oplysninger er i øjeblikket gemt.","tietoja säilytetään tällä hetkellä."],"It means SKANDI does not currently have a published assistance-related field for that item in the canonical data returned to this page. Do not assume that a service is or is not accessible; contact the provider or SKANDI Support before travel.":["Det betyder att SKANDI för närvarande inte har ett publicerat assistansrelaterat område för det objektet i de kanoniska data som returneras till denna sida. Anta inte att en tjänst är eller inte är tillgänglig; kontakta leverantören eller Skand Support innan resan.","Det betyr at SKANDI for øyeblikket ikke har et publisert hjelperelatert felt for det elementet i kanoniske data som returneres til denne siden. Ikke anta at en tjeneste er eller ikke er tilgjengelig; kontakt leverandøren eller SKANDI Support før reise.","Det betyder, at SKANDI ikke i øjeblikket har et offentliggjort bistands-relateret felt for dette punkt i de kanoniske data returneres til denne side. Antag ikke, at en tjeneste er eller ikke er tilgængelig; kontakt udbyderen eller SKANDI Support før rejsen.","Se tarkoittaa, että SKANDIlla ei tällä hetkellä ole julkaistua tukikenttää tälle tavaralle kanonisissa tiedoissa, jotka on palautettu tälle sivulle. Älä oleta, että palvelu on tai ei ole saatavilla; ota yhteyttä palveluntarjoajaan tai Skandina-tukeen ennen matkaa."],"Loading published information…":["Ledande publicerad information…","Laster inn offentlig informasjon…","Indlæser publicerede oplysninger…","Ladataan julkaistuja tietoja…"],"Manage My Booking":["Hantera min bokning","Administrere min bestilling","Administrer min booking","Hallitse varaustani"],"Medical & equipment":["Medicinsk och utrustning","Medisinsk og utstyr","Medicinsk udstyr","Lääkintä ja laitteet"],"Medical & onboard needs":["Medicinska och ombord behov","Medisinsk og om bord behov","Medicinske og ombordværende behov","Lääkinnälliset ja aluksella olevat tarpeet"],"Medical equipment, oxygen, seating restrictions and service-animal procedures can depend on the operating carrier and route. Advance approval or documentation may be required for some services.":["Medicinsk utrustning, syre, sittplatser restriktioner och service-animala förfaranden kan bero på driftsbärare och rutt. Avancerat godkännande eller dokumentation kan krävas för vissa tjänster.","Medisinsk utstyr, oksygen, sitteplassbegrensninger og tjenestedyrprosedyrer kan avhenge av driftsbæreren og ruten. Forhåndsgodkjenning eller dokumentasjon kan være nødvendig for enkelte tjenester.","Medicinsk udstyr, ilt, begrænsninger for siddepladser og service-dyr procedurer kan afhænge af den transporterende luftfartsselskab og rute. Forhåndsgodkendelse eller dokumentation kan kræves for nogle tjenester.","Lääkintälaitteet, happi, istumarajoitukset ja huolto- ja eläinmenetelmät voivat riippua liikenteenharjoittajasta ja reitistä. Joiltakin palveluilta voidaan vaatia ennakkohyväksyntää tai dokumentaatiota."],"Need assistance added to a trip?":["Behöver assistans läggas till på en resa?","Trenger du hjelp til en reise?","Har du brug for hjælp til en rejse?","Tarvitsetko apua matkalle?"],"No assistance-related provider records are published yet":["Inga biståndsrelaterade leverantörsregister publiceras ännu","Ingen assisterende leverandørposter er publisert ennå","Der offentliggøres endnu ingen bistands- relaterede tjenesteyderjournaler","Apuun liittyviä palveluntarjoajia koskevia tietoja ei ole vielä julkaistu"],"No matching published assistance information.":["Ingen matchning publicerad assistansinformation.","Ingen matchende publisert bistandsinformasjon.","Ingen matchende publicerede oplysninger om bistand.","Ei vastaavia julkaistuja tukitietoja."],"No published assistance-related":["Inget publicerat biståndsrelaterat","Ingen offentlig støtterelaterte","Ingen offentliggjort bistand-relateret","Ei julkaistuja tukitoimia"],"No separate guidance article is published yet":["Ingen särskild vägledningsartikel publiceras ännu","Ingen egen veiledningsartikkel er publisert ennå","Der er endnu ikke offentliggjort en særskilt vejledende artikel","Vielä ei ole julkaistu erillistä ohjejuttua"],"Open My Trips to review your booking. If the required option is not available there, contact SKANDI Support with the booking reference and the assistance you need.":["Öppna Mina Resor för att granska din bokning. Om det önskade alternativet inte är tillgängligt där, kontakta SKANDI Support med bokningsreferensen och den hjälp du behöver.","Åpne Mine reiser for å gjennomlese bestillingen. Hvis nødvendig alternativ ikke er tilgjengelig der, kontakt SKANDI-støtten med bestillingsreferansen og den hjelpen du trenger.","Åbn Mine Trips for at gennemgå din booking. Hvis den ønskede mulighed ikke er tilgængelig der, kontakt SKANDI Support med reservationsreferencen og den assistance, du har brug for.","Avaa Matkani tarkistaaksesi varauksesi. Jos vaadittua vaihtoehtoa ei ole saatavilla siellä, ota yhteyttä SKANDI-tukeen varauksen viitenumerolla ja tarvitsemallasi tuella."],"Other assistance":["Övrigt bistånd","Annen hjelp","Anden bistand","Muu apu"],"Overall information":["Allmän information","Samlet informasjon","Generelle oplysninger","Yleistä"],"Plan assistance across your full journey. General guidance sits alongside the accessibility, mobility and medical information currently published for SKANDI airlines, airports, hotels, transfers and experiences.":["Planera assistans över hela resan. Allmän vägledning sitter tillsammans med tillgänglighet, rörlighet och medicinsk information som för närvarande publiceras för SKANDI flygbolag, flygplatser, hotell, transfer och upplevelser.","Planlegg hjelp på tvers av hele reisen. Generelle veiledninger ligger sammen med tilgjengelighet, mobilitet og medisinsk informasjon som for tiden er publisert for SKANDI-flyselskaper, flyplasser, hoteller, overføringer og opplevelser.","Planlæg assistance på hele din rejse. Generel vejledning sidder ved siden af den tilgængelighed, mobilitet og medicinske oplysninger, der i øjeblikket er offentliggjort for SKANDI flyselskaber, lufthavne, hoteller, overførsler og erfaringer.","Suunnittele apua koko matkan ajan. Yleisohjeistus on SKANDIn lentoyhtiöille, lentoasemille, hotelleille, siirroille ja kokemuksille tällä hetkellä julkaistun esteettömyyden, liikkuvuuden ja lääketieteellisen tiedon rinnalla."],"Published assistance content will appear automatically.":["Publicerat biståndsinnehåll visas automatiskt.","Publisert hjelpeinnhold vil vises automatisk.","Offentliggjort assistance indhold vil blive vist automatisk.","Julkaistu tukisisältö ilmestyy automaattisesti."],"Published assistance guidance.":["Publicerad assistansvägledning.","Publisert hjelpeveiledning.","Offentliggjort vejledning om bistand.","Julkaistu neuvontaopas."],"Published provider information":["Publicerad leverantörsinformation","Publisert leverandørinformasjon","Oplysninger om den offentliggjorte udbyder","Julkaistut palveluntarjoajan tiedot"],"published record":["publicerad rekord","publisert rekord","offentliggjort record","julkaistu tietue"],"Record wheelchair, mobility, medical-equipment or other assistance needs in the booking where supported.":["Rekord rullstol, rörlighet, medicinsk utrustning eller andra assistansbehov i bokningen där de stöds.","Record rullestol, mobilitet, medisinsk utstyr eller andre assistansebehov i bestillingen der støttes.","Optag kørestol, mobilitet, medicinsk udstyr eller anden assistance behov i den booking, hvor understøttet.","Pyörätuolin, liikkumisen, lääketieteellisten laitteiden tai muiden avustustarpeiden kirjaaminen varaukseen silloin, kun sitä tuetaan."],"Relevant SKANDI Travel Info articles are shown here when they are tagged or categorized for accessibility, mobility, medical or special-assistance topics.":["Relevanta SKANDI Travel Info-artiklar visas här när de är taggade eller kategoriserade för tillgänglighet, rörlighet, medicinska eller specialassistansämnen.","Relevante artikler fra SKANDI Travel Info vises her når de er merket eller kategorisert for tilgjengelighet, mobilitet, medisinske eller spesialassistance emner.","Relevante SKANDI Travel Info artikler vises her, når de er mærket eller kategoriseret for tilgængelighed, mobilitet, medicinsk eller special- assistance emner.","Asiaankuuluvia SKANDI Travel Info -artikkeleita esitetään täällä, kun ne on merkitty tai luokiteltu saavutettavuuteen, liikkuvuuteen, lääketieteelliseen tai erityisapuun."],"Requirements vary by equipment, carrier, security rules and destination. Keep essential medication accessible during travel and confirm documentation, battery, oxygen and equipment rules with the relevant provider before departure.":["Krav varierar beroende på utrustning, transportör, säkerhetsregler och destination. Håll väsentlig medicin tillgänglig under resor och bekräfta dokumentation, batteri, syre och utrustning regler med den relevanta leverantören innan avresa.","Kravene varierer etter utstyr, transportør, sikkerhetsregler og destinasjon. Hold viktige medisiner tilgjengelig under reisen og bekrefte dokumentasjon, batteri, oksygen- og utstyrsregler med den relevante leverandøren før avreise.","Kravene varierer efter udstyr, bærer, sikkerhedsregler og destination. Hold essentiel medicin tilgængelig under rejser og bekræfte dokumentation, batteri, ilt og udstyr regler med den relevante udbyder før afrejse.","Vaatimukset vaihtelevat laitteiden, kuljetusvälineiden, turvallisuussääntöjen ja määränpään mukaan. Pidä olennaiset lääkkeet saatavilla matkan aikana ja vahvista asiakirjat, akku-, happi- ja laitesäännöt asianomaisen palveluntarjoajan kanssa ennen lähtöä."],"Review your operating airline and airports, not only the seller shown on the booking.":["Granska ditt operativa flygbolag och flygplatser, inte bara säljaren som visas på bokningen.","Se flyselskapet og flyplassene i drift, ikke bare selgeren som er vist på bestillingen.","Gennemgå dit flyselskab og lufthavne, ikke kun sælgeren vist på reservationen.","Tarkista toimiva lentoyhtiö ja lentokentät, ei vain myyjä näkyy varauksessa."],"Search published accessibility information":["Sök publicerad tillgänglighetsinformation","Søk publisert tilgjengelighetsinformasjon","Søg offentliggjort information om tilgængelighed","Haku julkaistu esteettömyystiedot"],"Select an item to see the special-assistance information currently stored for it.":["Välj ett objekt för att se specialassistansinformationen som för närvarande lagras för den.","Velg et element for å se spesialstøtteinformasjonen som er lagret for det.","Vælg et element for at se den special- assistance information, der i øjeblikket er gemt til det.","Valitse kohde nähdäksesi sitä varten tällä hetkellä tallennetut tukitiedot."],"Service animals":["Tjänstedjur","Servicedyr","Servicedyr","Palvelueläimet"],"Should I check both the airline and the airport?":["Ska jag kolla både flygbolaget och flygplatsen?","Bør jeg sjekke både flyselskapet og flyplassen?","Skal jeg tjekke både flyselskabet og lufthavnen?","Tarkistanko sekä lentoyhtiön että lentokentän?"],"Shown from the currently published SKANDI Inventory / Travel Info record. Absence of a field is not evidence that a facility or service is unavailable. Confirm critical requirements with the operating provider.":["Visad från den för närvarande publicerade SKANDI Inventory / Travel Info-posten. Avsaknad av ett fält är inte bevis på att en anläggning eller tjänst är otillgänglig. Bekräfta kritiska krav med operativ leverantör.","Vist fra den for tiden publiserte SKANDI Inventory / Travel Info-rekord. Fravær av et felt er ikke bevis på at et anlegg eller en tjeneste er utilgjengelig. Bekreft kritiske krav hos driftsleverandøren.","Vist fra den i øjeblikket offentliggjorte SKANDI Inventory / Travel Info rekord. Fravær af et felt er ikke bevis for, at en facilitet eller service er utilgængelig. Bekræft kritiske krav til den operationelle udbyder.","Näytetään tällä hetkellä julkaistusta SKANDI Inventory / Travel Info -tallenteesta. Kentän puuttuminen ei ole todiste siitä, että laitos tai palvelu ei ole käytettävissä. Vahvista kriittiset vaatimukset operaattorin kanssa."],"SKANDI Accessibility":["SKANDI tillgänglighet","SKANDI Tilgjengelighet","SKANDI Tilgængelighed","SKANDI Accessibility"],"SKANDI Travel Info":["SKANDIs reseinformation","SKANDIs reiseinformasjon","SKANDIs rejseinformation","SKANDIn matkatiedot"],"Some aviation assistance services use advance-notice windows, commonly up to 48 hours. The exact requirement depends on the operating carrier, airport, route and requested service. Always follow the instructions attached to your booking and provider.":["Vissa assistanstjänster vid flygresor kräver föranmälan, ofta upp till 48 timmar i förväg. Tidsfristen beror på vilket flygbolag som utför flygningen, flygplatsen, rutten och den tjänst du behöver. Följ alltid anvisningarna i din bokning och från leverantören.","Enkelte assistansetjenester på flyreiser krever forhåndsvarsel, ofte opptil 48 timer i forveien. Fristen avhenger av flyselskapet som utfører flygningen, flyplassen, ruten og tjenesten du trenger. Følg alltid instruksjonene i bestillingen og fra leverandøren.","Nogle assistancetjenester i forbindelse med flyrejser kræver forhåndsbesked, ofte op til 48 timer i forvejen. Fristen afhænger af det flyselskab, der udfører flyvningen, lufthavnen, ruten og den ønskede tjeneste. Følg altid anvisningerne i din booking og fra leverandøren.","Jotkin lentomatkan avustuspalvelut edellyttävät ennakkoilmoitusta, usein jopa 48 tuntia etukäteen. Tarkka määräaika riippuu lennon operoivasta lentoyhtiöstä, lentoasemasta, reitistä ja pyydetystä palvelusta. Noudata aina varauksesi ja palveluntarjoajan ohjeita."],"Tell the right provider early.":["Berätta för rätt leverantör tidigt.","Fortell den rette leverandøren tidlig.","Sig det til den rette leverandør tidligt.","Kerro oikealle palveluntarjoajalle aikaisin."],"This page summarizes general planning information and provider facts published in SKANDI's canonical travel database. It does not replace medical advice, an airline's conditions of carriage, airport accessibility procedures, hotel confirmation, ground-provider requirements or official accessibility regulations. Always confirm critical assistance directly before travel.":["Denna sida sammanfattar allmän planeringsinformation och leverantörsfakta som publiceras i SKANDIs kanoniska resedatabas. Den ersätter inte medicinsk rådgivning, ett flygbolags villkor för transport, flygplatstillgänglighetsförfaranden, hotellbekräftelse, markleverantörskrav eller officiella tillgänglighetsregler. Alltid bekräfta kritisk hjälp direkt före resor.","Denne siden oppsummerer generelle informasjon om planlegging og leverandørfakta som er publisert i SKANDIs kanoniske reisedatabase. Den erstatter ikke medisinsk rådgivning, flyselskapets vilkår for transport, prosedyrer for flyplasstilgjengelighet, hotellbekreftelse, bakkeleverandørkrav eller offisielle retningslinjer for tilgjengelighet. Bekreft alltid kritisk hjelp direkte før reiser.","Denne side opsummerer generelle planlægning oplysninger og udbyder fakta offentliggjort i SKANDIs kanoniske rejse database. Det erstatter ikke medicinsk rådgivning, et flyselskab betingelser for transport, lufthavne tilgængelighed procedurer, hotel bekræftelse, ground- udbyder krav eller officielle tilgængelighed regler. Altid bekræfte kritisk bistand direkte før rejser.","Tällä sivulla on yhteenveto SKANDIn kanonisessa matkatietokannassa julkaistuista yleisistä suunnittelutiedoista ja palveluntarjoajan tiedoista. Se ei korvaa lääketieteellistä neuvontaa, lentoyhtiön kuljetusehtoja, lentoaseman esteettömyysmenettelyjä, hotellivahvistusta, maahuolintavaatimuksia tai virallisia esteettömyysmääräyksiä. Vahvista aina kriittinen apu välittömästi ennen matkaa."],"This section is built from assistance-related fields already stored in the canonical SKANDI Inventory / Travel Info data. It does not invent a capability when no provider information is stored.":["Detta avsnitt är byggt av assistansrelaterade fält som redan finns lagrade i SKANDI Inventory / Travel Info-data. Det uppfinner inte en kapacitet när ingen leverantörsinformation lagras.","Denne delen er bygget fra hjelperelaterte felt som allerede lagres i den kanoniske SKANDI Inventory / Travel Info-data. Den oppfinner ikke en evne når ingen leverandørinformasjon lagres.","Dette afsnit er bygget fra bistands-relaterede felter, der allerede er gemt i kanonical SKANDI Inventory / Travel Info data. Det opfinder ikke en kapacitet, når ingen udbyder oplysninger er gemt.","Tämä osio on rakennettu tukiin liittyvistä kentistä, jotka on jo tallennettu Canonical SKANDI Inventory / Travel Info -tietoihin. Se ei kehitä valmiuksia, kun palveluntarjoajan tietoja ei tallenneta."],"Ticket":["Biljett","Biljett","Billetten","Lippu"],"Tickets":["Biljetter","Billetter","Billetter","Liput"],"Tour":["Rundresa","Rundreise","Rundrejse","Kiertomatka"],"Tours":["Rundresor","Turer","Rundrejser","Kiertomatkat"],"Transfer":["Transfer","Transfer","Transfer","Kuljetus"],"Transfers & experiences":["Överföringar och upplevelser","Overføringer og erfaringer","Overførsler og erfaringer","Siirrot ja kokemukset"],"Travel component":["Resekomponent","Reisekomponent","Rejsekomponent","Matkan osa"],"Travel guidance":["Resevägledning","Reiseveiledning","Rejsevejledning","Matkaneuvonta"],"Travel Info · Special Assistance":["Reseinfo · Special assistans","Reiseinformasjon · Spesialhjelp","Rejse info · Særlig bistand","Matkailuneuvonta · Erityistuki"],"Travel with the support you need.":["Res med det stöd du behöver.","Reis med den hjelpen du trenger.","Rejs med den hjælp, du har brug for.","Matkusta tarvitsemasi tuen avulla."],"Untitled":["Utan titel","Uten tittel","Uden titel","Nimetön"],"Use the provider directory above and the overall planning guidance on this page. New relevant Travel Info articles will appear here automatically when published.":["Använd leverantörskatalogen ovan och den övergripande planeringsvägledningen på denna sida. Nya relevanta artiklar kommer att visas här automatiskt när de publiceras.","Bruk leverandørkatalogen ovenfor og den generelle planleggingsveiledningen på denne siden. Nye relevante reiseinformasjonsartikler vil vises her automatisk når de publiseres.","Brug mappen udbyder ovenfor og den overordnede planlægning vejledning på denne side. Nye relevante Travel Info artikler vil vises her automatisk, når offentliggjort.","Käytä ylläolevaa palveluntarjoajan hakemistoa ja yleistä suunnitteluohjetta tällä sivulla. Uusia asiaan liittyviä Matka Info-artikkeleita ilmestyy tänne automaattisesti, kun ne julkaistaan."],"Use this page as a planning hub, then confirm the exact service with the relevant operating provider. What is available can vary by airport, airline, property, vehicle and destination.":["Använd denna sida som ett planeringsnav, bekräfta sedan den exakta tjänsten med den relevanta operativa leverantören. Vad som är tillgängligt kan variera beroende på flygplats, flygbolag, egendom, fordon och destination.","Bruk denne siden som en planlegging hub, og bekreft deretter den nøyaktige tjenesten hos den relevante driftsleverandøren. Hva som er tilgjengelig kan variere fra flyplass, flyselskap, eiendom, kjøretøy og destinasjon.","Brug denne side som et planlægningsknudepunkt, og bekræft så den nøjagtige service med den relevante udbyder. Hvad der er til rådighed, kan variere efter lufthavn, flyselskab, ejendom, køretøj og destination.","Käytä tätä sivua suunnittelun solmukohtana ja vahvista tarkka palvelu asianomaisen operaattorin kanssa. Mikä on saatavilla, voi vaihdella lentoaseman, lentoyhtiön, omaisuuden, ajoneuvon ja kohteen mukaan."],"Vehicle access, wheelchair storage and accessible meeting points vary. Review the provider information available for transfers, tours and activities before departure.":["Fordonsåtkomst, rullstolsförvaring och tillgängliga mötesplatser varierar. Granska leverantörsinformationen tillgänglig för överföringar, turer och aktiviteter innan avresa.","Biltilgang, rullestoloppbevaring og tilgjengelige møtepunkter varierer. Anmeld leverandørinformasjonen som er tilgjengelig for transport, turer og aktiviteter før avreise.","Køretøjsadgang, kørestolsopbevaring og tilgængelige mødesteder varierer. Gennemgå de oplysninger, der er tilgængelige for transport, ture og aktiviteter før afgang.","Ajoneuvoon pääsy, pyörätuolin säilytys ja helppopääsyiset kohtaamispaikat vaihtelevat. Tarkista ennen lähtöä siirroille, kierroille ja aktiviteeteille käytettävissä olevat palveluntarjoajan tiedot."],"What if no accessibility information is shown for my hotel or transfer?":["Vad händer om ingen tillgänglighetsinformation visas för mitt hotell eller överföring?","Hva om det ikke vises tilgjengelighetsinformasjon for hotellet mitt eller overføringen?","Hvad hvis der ikke vises nogen oplysninger om tilgængelighed for mit hotel eller overførsel?","Entä jos hotellilleni tai siirrolleni ei näytetä esteettömyystietoja?"],"Wheelchair & mobility":["Rullstol och rörlighet","Rullestol og mobilitet","Kørestol og mobilitet","Pyörätuoli ja liikkuvuus"],"When should I arrange airport or airline assistance?":["När ska jag ordna flygplats eller flygbolagsassistans?","Når skal jeg arrangere flyplass- eller flyselskapshjelp?","Hvornår skal jeg arrangere lufthavnen eller flyselskabet assistance?","Milloin järjestän lentokentän tai lentoyhtiön tuen?"],"with assistance-related information":["med hjälprelaterad information","med bistandsrelatert informasjon","med bistand-relaterede oplysninger","apuun liittyvien tietojen kanssa"],"Yes. The operating airline and airport can each be responsible for different parts of the journey. Use the published information above for both, and confirm any critical requirement directly.":["Flygbolaget och flygplatsen kan var och en vara ansvarig för olika delar av resan. Använd den publicerade informationen ovan för båda och bekräfta eventuella kritiska krav direkt.","Ja. Det operasjonelle flyselskapet og flyplassen kan hver være ansvarlig for ulike deler av reisen. Bruk den publiserte informasjonen ovenfor for både, og bekrefte alle kritiske krav direkte.","Ja. Flyselskabet og lufthavnen kan hver især være ansvarlige for forskellige dele af rejsen. Brug de offentliggjorte oplysninger ovenfor for begge dele, og bekræft alle kritiske krav direkte.","Kyllä. Toimiva lentoyhtiö ja lentoasema voivat kukin olla vastuussa matkan eri osista. Käytä edellä julkaistuja tietoja molemmista ja vahvista kaikki kriittiset vaatimukset suoraan."]});</script>
 <script data-skandi-part="header">(function(){
 const __root=window.document.getElementById("skandi-global-header-root");
 const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
@@ -3076,6 +3390,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
     cacheSettings();
     updateSettingsUI();
   }
+  window.addEventListener('skandi:market-change',({detail})=>applyParentSettings(detail));
   function setSettingsOpen(open) {
     const menu = $("settingsMenu");
     const header = $("header");
@@ -3589,6 +3904,13 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
 
     $("settingsBtn")?.addEventListener("click", event => {
       event.stopPropagation();
+      if (window.skandiMarket) {
+        closeDesktopSearch();
+        closeMobile();
+        closeClub();
+        window.skandiMarket.open(event.currentTarget);
+        return;
+      }
 
       const menu = $("settingsMenu");
       if (!menu) return;
@@ -4040,7 +4362,7 @@ $("skf-staff-login")?.addEventListener("click", event => {
   post("FOOTER_NAVIGATE", { path: staffPath });
 });
 
-$("skf-lang-btn")?.addEventListener("click", () => toggleTray("skf-lang-tray"));
+$("skf-lang-btn")?.addEventListener("click", event => window.skandiMarket ? window.skandiMarket.open(event.currentTarget) : toggleTray("skf-lang-tray"));
 $("skf-curr-btn")?.addEventListener("click", () => toggleTray("skf-curr-tray"));
 
 document.querySelectorAll("#skf-lang-options .skf-tray-option").forEach(button => {
@@ -4284,6 +4606,13 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
     const target=state.lastFocused instanceof HTMLElement?state.lastFocused:menuButton;
     target.focus({preventScroll:true});
     state.lastFocused=null;
+  }
+  if (!isStaff && window.skandiMarket) {
+    const choice=window.skandiMarket.button('drawer',()=>{
+      closeDrawer();
+      window.skandiMarket.open(menuButton);
+    });
+    $('drawer-actions').append(choice);
   }
   function forceCloseDrawer(){
     ++focusTransitionToken;
@@ -5418,7 +5747,12 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     liveChat.wait();
     const epoch = roomEpoch;
     try {
-      await room.localParticipant.sendText(text, { topic: roomSession?.textTopic || ALEX_TOPIC });
+      // Carry the current preference on each turn, including resumed rooms.
+      // Only the original visitor text appears in the UI and case transcript.
+      const preference = window.skandiMarket?.chosen && window.skandiMarket.settings.language;
+      const replyLanguage = ({EN:'English',SV:'Swedish',NO:'Norwegian Bokmål',DA:'Danish',FI:'Finnish'})[preference];
+      const turn = replyLanguage ? `[SKANDI website · reply in ${replyLanguage}]\n${text}` : text;
+      await room.localParticipant.sendText(turn, { topic: roomSession?.textTopic || ALEX_TOPIC });
       if (epoch !== roomEpoch) return;
       if (clean(input.value) === text) { input.value = ""; input.style.height = "42px"; }
       message("user", text);
@@ -5475,7 +5809,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     const locale = clean(value, 16).toUpperCase().split(/[-_]/)[0];
     const code = locale === "NB" ? "NO" : locale;
     language = Math.max(0, languages.indexOf(code));
-    host.lang = languages[language].toLowerCase();
+    host.lang = code === 'NO' ? 'nb' : languages[language].toLowerCase();
     const [greeting, dismiss] = GREETING[code] || GREETING.EN;
     $("greetingOpen").textContent = greeting;
     $("greetingDismiss").setAttribute("aria-label", dismiss);
@@ -5518,7 +5852,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if (Object.hasOwn(questions, payload.area)) area = payload.area;
     else if (payload.pagePath) area = questionArea(pagePath);
     if (Array.isArray(payload.shortcuts)) shortcuts = payload.shortcuts;
-    if (payload.language) setGreetingLanguage(payload.language);
+    if (payload.language) setGreetingLanguage(window.skandiMarket?.chosen ? window.skandiMarket.settings.language : payload.language);
     else { renderPrompts(); renderTools(); }
     $("alexandraGreeting").hidden = !active || open || payload.greeting !== true;
   }
@@ -5686,7 +6020,8 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
         break;
     }
   });
-  setGreetingLanguage("EN");
+  window.addEventListener('skandi:market-change',({detail})=>setGreetingLanguage(detail.language));
+  setGreetingLanguage(window.skandiMarket?.settings.language||"EN");
   ready();
   for (const delay of [900, 2600]) setTimeout(() => { if (!configured) ready(); }, delay);
 })();
@@ -5801,17 +6136,19 @@ window.SKANDI_PAGE_LANGUAGE="EN";post("MASTER_CONFIG_REQUEST",{context:"special-
     if(stopped)return;
     scheduled=false;observer.disconnect();
     const rules={all:[],tablet:[],mobile:[]};
+    // Reapplying a design after a render must not undo the market translation.
+    const label=value=>!preview && typeof value==='string' && window.skandiMarket ? window.skandiMarket.translate(value) : value;
     for(const item of design.elements||[]) {
       let elements;try{elements=document.querySelectorAll(item.selector);}catch{continue;}
       if(!elements.length)continue;
       for(const el of elements) {
         if(el.matches(blocked)||el.closest('[data-website-design-protected]'))continue;
         const old=remember(el);
-        if(Object.hasOwn(item,'text')&&el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA'){const node=textNode(el);if(node&&node.nodeValue!==item.text)node.nodeValue=item.text;}
+        if(Object.hasOwn(item,'text')&&el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA'){const node=textNode(el);const value=label(item.text);if(node&&node.nodeValue!==value)node.nodeValue=value;}
         if(Object.hasOwn(item,'href')&&el.tagName==='A')el.setAttribute('href',item.href);
-        if(Object.hasOwn(item,'placeholder')&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'))el.setAttribute('placeholder',item.placeholder);
+        if(Object.hasOwn(item,'placeholder')&&(el.tagName==='INPUT'||el.tagName==='TEXTAREA'))el.setAttribute('placeholder',label(item.placeholder));
         renderBlocks(el,item.blocks);
-        if(Object.hasOwn(item,'alt')&&el.tagName==='IMG')el.setAttribute('alt',item.alt);
+        if(Object.hasOwn(item,'alt')&&el.tagName==='IMG')el.setAttribute('alt',label(item.alt));
         if(item.assetUrl&&/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/(?:skandi-public-assets|inventory-media|aircraft-assets|uniform-assets)\//i.test(item.assetUrl)) {
           if(item.imageMode==='background')el.style.setProperty('background-image','url("'+item.assetUrl.replace(/["\\\n\r]/g,'')+'")','important');
           else if(el.tagName==='IMG'){el.removeAttribute('srcset');el.src=item.assetUrl;}
@@ -5836,6 +6173,7 @@ window.SKANDI_PAGE_LANGUAGE="EN";post("MASTER_CONFIG_REQUEST",{context:"special-
     }
     observer.observe(document.body,{subtree:true,childList:true,characterData:true});
   }
+  window.addEventListener('skandi:market-change',()=>{if(!stopped&&!preview)apply();});
   const observer=new MutationObserver(()=>{if(!stopped&&!scheduled){scheduled=true;(window.requestAnimationFrame||window.setTimeout)(apply);}});
   function destroy(){stopped=true;observer.disconnect();clearInterval(refreshTimer);}
   window.__skandiWebsiteDesign={destroy};window.addEventListener('pagehide',destroy,{once:true});
