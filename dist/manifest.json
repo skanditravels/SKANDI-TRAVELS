@@ -130,8 +130,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/home/skandi-home.receiver.html",
       "receiverFile": "skandi-embeds/home/skandi-home.receiver.html",
-      "sha256": "85b76d16e5f0b09a578f7062664edbc2a0a1038f9cb76de2d518df0976e1c58f",
-      "bytes": 1375187
+      "sha256": "8ab2ee9a4b8b8f5bc3105ec2245d1ea5e3c4fecbedca82b734dbed410e3520a3",
+      "bytes": 1377114
     },
     {
       "key": "search",
@@ -3327,8 +3327,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
       "receiverFile": "altea-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
-      "sha256": "d014c361e8fd5c1baf1fef8a1a2c9ee59692168a90587d5df6c30f1aff52d65d",
-      "bytes": 735583
+      "sha256": "c09fc05c3af1b7d376dee315f19f7d883654964d9397f898c8b12dfcae9d191e",
+      "bytes": 737955
     },
     {
       "key": "opsControl",
@@ -3661,8 +3661,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "098467ea398166c349af73444584aab86649c58510a50165d88a5cb2cc06bc23",
-      "bytes": 975468
+      "sha256": "05a74eddb949a7bd8b9641c25d6944427a49591b618125279e2e1d207f9444a0",
+      "bytes": 976176
     },
     {
       "key": "uniformCenter",
@@ -5058,8 +5058,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
       "receiverFile": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
-      "sha256": "754ab8c6d30bc68bc53d1031e10b3407dc452bc3a6861bafb054c73592ac7153",
-      "bytes": 760616
+      "sha256": "715810922be5a7429affd07a30a781704bd08a16455c1e55a6b22417174748ef",
+      "bytes": 762502
     },
     {
       "key": "myProfile",
