@@ -1,5 +1,11 @@
 # Alexandra public chat
 
+## INFO / LOG — 2026-12-31 · Market language
+
+The public market choice updates the welcome text, prompts, controls and language used for SKANDI lookups. The website sends the selected language with each LiveKit agent turn, including in an existing room. An explicit request for another reply language takes precedence until a market change. The visitor can write in another language without changing markets. The visible chat and saved site transcript retain the original message. Staff replies and telephone conversations keep their current routing.
+
+The LiveKit Agent Builder instruction for `alexandra-prod` recognizes the `[SKANDI website · reply in …]` prefix as a language preference. It grants no access or permission. Site lookups, bookings, account checks and support actions retain their existing authorization. Check the rule if publishing an older agent version.
+
 ## INFO / LOG — 2026-12-29 · Mobile text entry
 
 On mobile, opening or returning to chat and opening Quick help leave the keyboard closed until the visitor chooses a field or an editable prompt. The shared public shell and the standalone chat stylesheet set the mobile input size before focus. Manual zoom does not resize the chat a second time. The startup focus timer leaves a tap on the composer alone. Test with an existing draft, a newly opened chat, Quick help, and the support form in portrait and landscape.

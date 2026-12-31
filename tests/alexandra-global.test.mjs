@@ -1321,3 +1321,21 @@ test('Home checkout keeps help in place and restores normal navigation after clo
   await send('SUPPORT_CHAT_NAVIGATE',{shortcut:'myTrips'});
   assert.deepEqual(paths,[getSiteRoute('myTrips')]);
 });
+
+test('a market change follows Alexandra into an existing room without editing the transcript',async t=>{
+  const {w,id,fill,room,rooms,agent,subscribe,sent,outbound}=await liveWidget(t,{earlyAgent:true});
+  subscribe();
+  await tick();
+  for(const [language,name,message] of [['SV','Swedish','Hi'],['NO','Norwegian Bokmål','Tack'],['FI','Finnish','Where next?']]){
+    w.skandiMarket={chosen:true,settings:{language}};
+    w.dispatchEvent(new w.CustomEvent('skandi:market-change',{detail:{language}}));
+    fill({input:message});
+    id('sendBtn').click();
+    await tick();
+    assert.deepEqual(outbound.at(-1),['[SKANDI website · reply in '+name+']\n'+message,'lk.chat']);
+    assert.doesNotMatch(id('messages').textContent,/SKANDI website/);
+    assert.equal(sent.filter(m=>m.type==='SUPPORT_CHAT_SNAPSHOT').at(-1).payload.messages.at(-1).content,message);
+    await room.reply({readAll:async()=> 'OK'},agent);
+  }
+  assert.equal(rooms.length,1);
+});

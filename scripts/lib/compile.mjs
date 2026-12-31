@@ -368,6 +368,14 @@ export async function compilePage(root,page) {
   const moduleScripts=parts.flatMap(p=>p.moduleScripts||[]);
   const babelScripts=parts.flatMap(p=>p.babelScripts||[]);
   if(page.family==='public') {
+    // Store checkout and legacy booking have no standard header. Install one
+    // market owner per public document, including inline booking on Home.
+    const market=await read(root,'skandi-embeds/global/skandi-market.js');
+    const marketCSS=await read(root,'skandi-embeds/global/skandi-market.css');
+    const catalog=JSON.parse(await read(root,'skandi-embeds/global/public-language.json'));
+    const phrases={...catalog.shared,...catalog[page.slug],...(page.key==='home'?catalog.booking:{})};
+    style.push(`<style data-skandi-part="market">${safeCSS(marketCSS)}</style>`);
+    scripts.unshift(`<script data-skandi-part="market">${safeJS(market)}(${safeJS(JSON.stringify(phrases))});</script>`);
     const runtime=await read(root,'skandi-embeds/global/skandi-website-design.js');
     new Script(runtime,{filename:'skandi-website-design.js'});
     scripts.push(`<script data-skandi-part="website-design">window.SKANDI_WEBSITE_DESIGN_CONFIG=${safeJS(JSON.stringify({pageKey:page.key,path:page.route}))};${safeJS(runtime)}</script>`);

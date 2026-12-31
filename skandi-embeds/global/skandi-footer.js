@@ -261,7 +261,7 @@ $("skf-staff-login")?.addEventListener("click", event => {
   post("FOOTER_NAVIGATE", { path: staffPath });
 });
 
-$("skf-lang-btn")?.addEventListener("click", () => toggleTray("skf-lang-tray"));
+$("skf-lang-btn")?.addEventListener("click", event => window.skandiMarket ? window.skandiMarket.open(event.currentTarget) : toggleTray("skf-lang-tray"));
 $("skf-curr-btn")?.addEventListener("click", () => toggleTray("skf-curr-tray"));
 
 document.querySelectorAll("#skf-lang-options .skf-tray-option").forEach(button => {

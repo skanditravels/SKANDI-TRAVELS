@@ -2651,7 +2651,7 @@ function initializeSkandiSettings() {
   } else {
     SKANDI_USER_SETTINGS = { language:"EN", currency:"USD" };
     const welcomeModal = document.getElementById("welcomeSettingsModal");
-    if (welcomeModal) welcomeModal.classList.add("active");
+    if (welcomeModal && !window.skandiMarket) welcomeModal.classList.add("active");
   }
 
   updateSettingsControls();
@@ -4603,6 +4603,9 @@ function setupPlanner(){
 function boot(){
   window.__SKANDI_HOME_BOOTED__ = true;
   initializeSkandiSettings();
+  window.addEventListener('skandi:market-change', ({detail})=>{
+    saveSkandiSettings(detail.language,detail.currency,false);
+  });
   setupTabs();
   setupPlanner();
   setupLocationSearch({inputId:"from",valueId:"fromIata",boxId:"fromSuggestions",kind:"airport"});

@@ -801,7 +801,7 @@ function render(items, meta) {
   }
   const updatedAt = Date.parse(swedavia ? meta.providerUpdatedAt : meta?.searchedAt);
   const updated = Number.isFinite(updatedAt)
-    ? new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(updatedAt)
+    ? new Intl.DateTimeFormat(globalThis.skandiMarket?.locale||"en-GB", { timeZone: zone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(updatedAt)
     : "";
   const boardMeta = [meta?.message, swedavia && updated ? `Feed updated ${updated}` : ""].filter(Boolean).join(" · ");
   const rows = el("rows");

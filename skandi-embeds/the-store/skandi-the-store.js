@@ -102,7 +102,7 @@ function money(price){
   if(!price)return"—";if(price.formatted)return price.formatted;
   if(price.amount===undefined||price.amount===null||price.amount==="")return"—";
   const amount=Number(price.amount);
-  return `${price.currency||""} ${amount.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`.trim();
+  return `${price.currency||""} ${amount.toLocaleString(globalThis.skandiMarket?.locale,{minimumFractionDigits:2,maximumFractionDigits:2})}`.trim();
 }
 function textOf(p){return [p.name,p.brand,p.description,p.summary,p.sku,(p.categoryNames||[]).join(" "),p.ribbon,p.badge,p.recommendation].join(" ").toLowerCase()}
 function giftCardArtwork(style={},amount=""){

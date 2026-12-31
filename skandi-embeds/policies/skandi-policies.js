@@ -35,6 +35,12 @@ function settleInitialDocument(){
   if(documentBridgeRetryTimer){clearTimeout(documentBridgeRetryTimer);documentBridgeRetryTimer=null;}
 }
 
+let editionLanguage='EN';
+window.addEventListener("skandi:market-change",({detail})=>{
+  if(editionLanguage===detail.language)return;
+  editionLanguage=detail.language;
+  post("LEGAL_DOCUMENT_REFRESH",{language:editionLanguage.toLowerCase()});
+});
 function post(type,payload={}){
   window.parent.postMessage({
     source:SOURCE,
@@ -88,7 +94,7 @@ function formatDate(value){
   const date=new Date(`${String(value).slice(0,10)}T12:00:00Z`);
   return Number.isNaN(date.getTime())
     ?"Not set"
-    :date.toLocaleDateString("en-US",{
+    :date.toLocaleDateString(globalThis.skandiMarket?.locale||"en-US",{
       month:"long",
       day:"numeric",
       year:"numeric",

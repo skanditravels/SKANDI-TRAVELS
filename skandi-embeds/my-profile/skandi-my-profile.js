@@ -19,8 +19,8 @@ const icon=(name)=>{const paths={
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const arr=v=>Array.isArray(v)?v:[]; const money=(amount,currency)=>{
   if(amount===null||amount===undefined||amount===""||!Number.isFinite(Number(amount))||!/^([A-Z]{3})$/.test(String(currency||"")))return "";
-  return new Intl.NumberFormat(undefined,{style:"currency",currency}).format(Number(amount));
-}; const date=v=>{if(!v)return"";try{return new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",year:"numeric"}).format(new Date(String(v).length===10?`${v}T12:00:00`:v))}catch{return String(v)}}; const num=v=>new Intl.NumberFormat().format(Number(v)||0);
+  return new Intl.NumberFormat(globalThis.skandiMarket?.locale,{style:"currency",currency}).format(Number(amount));
+}; const date=v=>{if(!v)return"";try{return new Intl.DateTimeFormat(globalThis.skandiMarket?.locale,{month:"short",day:"numeric",year:"numeric"}).format(new Date(String(v).length===10?`${v}T12:00:00`:v))}catch{return String(v)}}; const num=v=>new Intl.NumberFormat().format(Number(v)||0);
 function post(type,payload={},source=SOURCE){window.parent.postMessage({source,type,payload,timestamp:new Date().toISOString()},"*")}
 function reqId(){return `mpr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`}
 function request(type,payload={},timeout=140000){
@@ -220,7 +220,7 @@ function balanceLabel(pointsName){
 
 
 function greetingForNow(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening"}
-function monthYear(v){if(!v)return"—";try{return new Intl.DateTimeFormat(undefined,{month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(v))}catch{return date(v)||"—"}}
+function monthYear(v){if(!v)return"—";try{return new Intl.DateTimeFormat(globalThis.skandiMarket?.locale,{month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(v))}catch{return date(v)||"—"}}
 const ACTION_DOC_STATUSES=new Set(["WAITING_FOR_DATA","WAITING_FOR_SIGNATURE","WAITING_FOR_APPROVAL","REQUIRED","PENDINGREVIEW"]);
 function isActionDoc(doc){return ACTION_DOC_STATUSES.has(String(doc?.status||"").toUpperCase())}
 function docsForBooking(id){const docs=state.legacyDocuments||arr(state.data?.documents);return docs.filter(d=>String(d.bookingId||"")===String(id||""))}
@@ -1075,7 +1075,7 @@ function localDateTime(value,timeZone){
   if(local)return `${date(local[1])} · ${local[2]}`;
   try{
     if(!timeZone)return date(stamp);
-    return new Intl.DateTimeFormat(undefined,{timeZone,month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(stamp));
+    return new Intl.DateTimeFormat(globalThis.skandiMarket?.locale,{timeZone,month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(stamp));
   }catch(_){return ""}
 }
 

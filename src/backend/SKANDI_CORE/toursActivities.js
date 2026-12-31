@@ -11,7 +11,7 @@ import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffil
 const PUBLIC_VIEW = 'inventory_public_entities_v';
 const DATED_TABLE = 'inventory_dated_inventory';
 const TYPES = new Set(['GUIDED_TOUR', 'ACTIVITY', 'PARTNER_TICKET']);
-const LANGUAGES = new Set(['EN', 'SV', 'NO', 'DA']);
+const LANGUAGES = new Set(['EN', 'SV', 'NO', 'DA', 'FI']);
 const clean = (value, max = 2000) => String(value ?? '').trim().slice(0, max);
 const arr = value => Array.isArray(value) ? value : [];
 const obj = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};

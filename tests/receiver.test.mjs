@@ -191,6 +191,13 @@ test('customer footer preferences use the same browser storage and broadcast as 
     vm.runInContext(source + '\nglobalThis.handle = handleMasterMessage; globalThis.publish = pushMasterConfig;', context);
     return context;
   };
+  storage.delete(key);
+  startPage('/about',[content]).publish(content);
+  assert.equal(content.messages.at(-1).payload.customerSettingsSaved,false);
+  storage.set(key, '{"language":"bad","currency":"USD"}');
+  startPage('/about',[content]).publish(content);
+  assert.equal(content.messages.at(-1).payload.customerSettingsSaved,false);
+  storage.set(key, '{"language":"NO","currency":"NOK"}');
   const page = startPage('/about', [footer, content]);
   const update = (origin, payload) => page.handle(footer, { source:origin, type:'UPDATE_SETTINGS', payload });
   await update('SKANDI_CUSTOMER_FOOTER', { language:'se' });
@@ -207,6 +214,7 @@ test('customer footer preferences use the same browser storage and broadcast as 
   startPage('/flights', [nextPage]).publish(nextPage);
   const payload = nextPage.messages.at(-1).payload;
   assert.deepEqual(payload.settings, expected);
+  assert.equal(payload.customerSettingsSaved,true);
   assert.deepEqual(payload.customer.footer.socialLinks.map(item => item.iconAssetKey), ['instagram', 'facebook', 'linkedin']);
   for (const item of payload.customer.footer.socialLinks) {
     assert.match(payload.brand.assets.icons[item.iconAssetKey], /^https:\/\//);

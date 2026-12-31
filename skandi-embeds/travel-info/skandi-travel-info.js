@@ -2563,7 +2563,7 @@ function tiAirportLocalClock(x){
   try{
     return {
       time:new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:zone}).format(new Date()),
-      date:new Intl.DateTimeFormat("en-GB",{weekday:"short",day:"2-digit",month:"short",timeZone:zone}).format(new Date()).toUpperCase()
+      date:new Intl.DateTimeFormat(globalThis.skandiMarket?.locale||"en-GB",{weekday:"short",day:"2-digit",month:"short",timeZone:zone}).format(new Date()).toUpperCase()
     }
   }catch(_){return {time:"—",date:""}}
 }

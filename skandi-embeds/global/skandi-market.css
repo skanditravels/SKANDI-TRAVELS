@@ -1,0 +1,49 @@
+/* The native top layer keeps the selector above full-screen booking and chat panels. */
+html:has(#skandi-market-dialog[open]) {overflow:hidden}
+#skandi-market-dialog {
+  --market-page:#fff; --market-ink:#062944; --market-sub:#506982; --market-edge:#dbe6ee;
+  --market-accent:#004b87; --market-tint:#f0f8fc;
+  color-scheme:light; color:var(--market-ink); background:var(--market-page);
+  position:fixed; inset:0; margin:auto; width:min(448px,calc(100% - 28px));
+  max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  padding:clamp(18px,5vw,28px);border:1px solid var(--market-edge);border-radius:24px;
+  box-shadow:0 28px 76px #061f4142;overflow:auto;overscroll-behavior:contain;
+  font:500 15px/1.4 Montserrat,system-ui,sans-serif;letter-spacing:normal;text-align:left;z-index:2147483645
+}
+#skandi-market-dialog:not([open]),#skandi-market-dialog [hidden]{display:none}
+#skandi-market-dialog::backdrop{background:rgb(3 23 46 / .54);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#skandi-market-dialog .sk-market-top,#skandi-market-dialog .sk-market-top span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#skandi-market-dialog .sk-market-top span{font-size:14px;font-weight:700;color:var(--market-accent)}
+#skandi-market-dialog h2 {margin:18px 0 21px;color:inherit;font:700 clamp(21px,5.6vw,27px)/1.18 Montserrat,system-ui,sans-serif;letter-spacing:-.035em}
+#skandi-market-dialog .sk-market-list{display:grid;gap:8px}
+#skandi-market-dialog button,.sk-market-trigger {
+  cursor:pointer;touch-action:manipulation;color:inherit;display:flex;align-items:center;justify-content:center;
+  font:inherit;background:transparent;border:0;padding:0;gap:12px;margin:0;text-align:left;text-transform:none;letter-spacing:normal
+}
+#skandi-market-dialog button[data-sk-market]{padding:13px;min-height:58px;width:100%;border:1px solid var(--market-edge);border-radius:14px}
+#skandi-market-dialog button[data-sk-market]>span{flex:1}
+#skandi-market-dialog button small{font-size:13px;color:var(--market-sub);display:inline-block}
+#skandi-market-dialog button b{font-weight:650}
+#skandi-market-dialog svg{flex-shrink:0}
+#skandi-market-dialog .sk-market-flag{border-radius:4px;box-shadow:0 0 0 1px #7b91a33b;width:32px;height:20px}
+#skandi-market-dialog .sk-market-close{width:42px;height:42px;background:var(--market-tint);border-radius:50%}
+#skandi-market-dialog button:hover,#skandi-market-dialog button[aria-pressed=true]{background:var(--market-tint);border-color:var(--market-accent);color:var(--market-accent)}
+#skandi-market-dialog button:focus-visible,.sk-market-trigger:focus-visible{outline:3px solid #238bd5;outline-offset:2px}
+#skandi-shell-root .sk-market-drawer{
+  grid-column:1/-1; width:100%;min-height:48px;border-radius:12px;
+  border:1px solid var(--skmn-border,#abc2d966);color:var(--skmn-ink,#042c55);font-weight:650;
+  font-size:14px;padding:9px 13px;gap:8px;flex-wrap:wrap
+}
+#skandi-shell-root [data-sk-market-value]{margin-left:auto;font-size:13px;font-weight:500}
+#skandi-shell-root .sk-market-compact{min-width:44px;min-height:44px;flex-shrink:0;background:transparent;color:inherit;border:1px solid #7893ad75;border-radius:50%}
+#skandi-shell-root .sk-market-strip{display:flex;justify-content:flex-end;margin:6px auto 0;width:min(96%,1240px)}
+#skandi-shell-root #settingsBtn[aria-controls="skandi-market-dialog"]{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+@media(max-width:1160px){#skandi-shell-root #settingsBtn[aria-controls="skandi-market-dialog"] #settingsSummary{display:none}}
+@media(max-width:370px){
+  #skandi-market-dialog button[data-sk-market]{gap:9px;padding:10px}
+  #skandi-market-dialog button b{display:block}
+}
+@media(min-height:1150px){#skandi-market-dialog{margin-top:clamp(72px,10vh,170px)}}
+@media(prefers-color-scheme:dark){
+  #skandi-market-dialog{--market-page:#0e2334;--market-edge:#32495a;--market-ink:#f6fbff;--market-sub:#beccdc;--market-accent:#8ef3e4;--market-tint:#16394d;color-scheme:dark}
+}

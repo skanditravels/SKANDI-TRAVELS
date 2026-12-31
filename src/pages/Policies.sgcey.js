@@ -20,6 +20,7 @@ let embed = null;
 let cachedKey = "";
 let cachedPayload = null;
 let loadPromise = null;
+let loadSequence = 0;
 
 function queryValue(name) {
   return String(wixLocationFrontend.query?.[name] || "").trim();
@@ -105,8 +106,10 @@ async function load(force = false,language="") {
 
   if (loadPromise && !force) return loadPromise;
 
+  const sequence = ++loadSequence;
   loadPromise = (async () => {
     const result = await getPublicLegalDocument({...context,language:language||preferredDocumentLanguage()});
+    if (sequence !== loadSequence) return null;
     if (!result || result.ok === false) {
       throw new Error(result?.message || "LEGAL_DOCUMENT_LOAD_FAILED");
     }
@@ -123,16 +126,18 @@ async function load(force = false,language="") {
 
   try {
     const result = await loadPromise;
+    if (sequence !== loadSequence) return null;
     post("LEGAL_DOCUMENT_DATA", result);
     return result;
   } catch (error) {
+    if (sequence !== loadSequence) return null;
     console.error("[Legal Policy B-011.3] load failed", error);
     post("LEGAL_DOCUMENT_ERROR", {
       message: publicError(error)
     });
     return null;
   } finally {
-    loadPromise = null;
+    if (sequence === loadSequence) loadPromise = null;
   }
 }
 

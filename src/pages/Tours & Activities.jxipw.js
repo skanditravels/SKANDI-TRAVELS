@@ -12,7 +12,7 @@ import {
 const HTML_ID = '#toursActivitiesHtml';
 const HTML_SOURCE = 'SKANDI_TOURS_ACTIVITIES';
 const PARENT_SOURCE = 'SKANDI_WIX_PARENT';
-const languages = new Set(['EN','SV','NO','DA']);
+const languages = new Set(['EN','SV','NO','DA','FI']);
 const currencies = new Set(['USD','SEK','NOK','DKK','EUR']);
 const object = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 const norm = x => ({
@@ -56,7 +56,7 @@ $w.onReady(() => {
       switch (m.type) {
         case 'TOURS_READY': {
           settings = norm(p.settings || settings);
-          const initial = queryState();
+          const initial = p.marketChange ? {} : queryState();
           const result = await getToursActivitiesBootstrap({...settings,...initial});
           send(el,'TOURS_BOOTSTRAP_RESULT',{...object(result),...initial},id);
           if(initial.initialActivity) {
