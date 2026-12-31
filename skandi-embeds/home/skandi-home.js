@@ -169,10 +169,10 @@ const I18N = {
     "home.sections.offers.title": "Top Offers",
     "home.sections.offers.copy": "Campaign, Signature Collection and seasonal offer cards are controlled from SKANDI content records.",
     "home.sections.hotels.title": "Hotels worth checking out",
-    "home.sections.hotels.copy": "Exact SKANDI hotels selected for the homepage, priced live through Duffel Stays.",
+    "home.sections.hotels.copy": "Handpicked SKANDI hotels with live prices.",
     "home.sections.inspiration.title": "Travel inspiration",
     "home.sections.inspiration.copy": "Stories, guides and ideas selected by SKANDI. Only published inspiration appears here.",
-    "home.card.liveStay": "Live Duffel price",
+    "home.card.liveStay": "Live hotel price",
     "home.card.sevenNights": "7-night stay",
     "home.card.checkLive": "Check live price",
     "home.card.readMore": "Read more",
@@ -397,10 +397,10 @@ const I18N = {
     "home.sections.offers.title": "Bästa erbjudanden",
     "home.sections.offers.copy": "Kampanjer, Signature Collection och säsongserbjudanden styrs från SKANDI:s innehållsposter.",
     "home.sections.hotels.title": "Hotell värda att upptäcka",
-    "home.sections.hotels.copy": "Utvalda SKANDI-hotell med aktuella priser från Duffel Stays.",
+    "home.sections.hotels.copy": "Utvalda SKANDI-hotell med aktuella priser.",
     "home.sections.inspiration.title": "Reseinspiration",
     "home.sections.inspiration.copy": "Berättelser, guider och idéer utvalda av SKANDI. Endast publicerad inspiration visas här.",
-    "home.card.liveStay": "Aktuellt Duffel-pris",
+    "home.card.liveStay": "Aktuellt hotellpris",
     "home.card.sevenNights": "7 nätters vistelse",
     "home.card.checkLive": "Kontrollera aktuellt pris",
     "home.card.readMore": "Läs mer",
@@ -623,10 +623,10 @@ const I18N = {
     "home.sections.offers.title": "Beste tilbud",
     "home.sections.offers.copy": "Kampanjer, Signature Collection og sesongtilbud styres fra SKANDIs innholdsposter.",
     "home.sections.hotels.title": "Hotell verdt å oppdage",
-    "home.sections.hotels.copy": "Utvalgte SKANDI-hotell med aktuelle priser fra Duffel Stays.",
+    "home.sections.hotels.copy": "Utvalgte SKANDI-hotell med aktuelle priser.",
     "home.sections.inspiration.title": "Reiseinspirasjon",
     "home.sections.inspiration.copy": "Historier, guider og ideer valgt av SKANDI. Kun publisert inspirasjon vises her.",
-    "home.card.liveStay": "Aktuell Duffel-pris",
+    "home.card.liveStay": "Aktuell hotellpris",
     "home.card.sevenNights": "7 netters opphold",
     "home.card.checkLive": "Sjekk aktuell pris",
     "home.card.readMore": "Les mer",
@@ -849,10 +849,10 @@ const I18N = {
     "home.sections.offers.title": "Bedste tilbud",
     "home.sections.offers.copy": "Kampagner, Signature Collection og sæsonbetingede tilbud styres fra SKANDIs indholdsposter.",
     "home.sections.hotels.title": "Hoteller værd at opdage",
-    "home.sections.hotels.copy": "Udvalgte SKANDI-hoteller med aktuelle priser fra Duffel Stays.",
+    "home.sections.hotels.copy": "Udvalgte SKANDI-hoteller med aktuelle priser.",
     "home.sections.inspiration.title": "Rejseinspiration",
     "home.sections.inspiration.copy": "Historier, guider og idéer udvalgt af SKANDI. Kun publiceret inspiration vises her.",
-    "home.card.liveStay": "Aktuel Duffel-pris",
+    "home.card.liveStay": "Aktuel hotelpris",
     "home.card.sevenNights": "7 nætters ophold",
     "home.card.checkLive": "Tjek aktuel pris",
     "home.card.readMore": "Læs mere",
@@ -1075,10 +1075,10 @@ const I18N = {
     "home.sections.offers.title": "Las mejores ofertas",
     "home.sections.offers.copy": "Las promociones, la Signature Collection y las ofertas de temporada se gestionan desde el panel de contenido de SKANDI.",
     "home.sections.hotels.title": "Hoteles que merece la pena descubrir",
-    "home.sections.hotels.copy": "Hoteles SKANDI seleccionados con precios actuales de Duffel Stays.",
+    "home.sections.hotels.copy": "Hoteles SKANDI seleccionados con precios actuales.",
     "home.sections.inspiration.title": "Inspiración para viajar",
     "home.sections.inspiration.copy": "Historias, guías e ideas seleccionadas por SKANDI. Aquí solo aparece inspiración publicada.",
-    "home.card.liveStay": "Precio actual de Duffel",
+    "home.card.liveStay": "Precio actual del hotel",
     "home.card.sevenNights": "Estancia de 7 noches",
     "home.card.checkLive": "Consultar precio actual",
     "home.card.readMore": "Leer más",
@@ -1301,10 +1301,10 @@ const I18N = {
     "home.sections.offers.title": "Parhaat tarjoukset",
     "home.sections.offers.copy": "Kampanjat, Signature Collection ja kausitarjoukset hallitaan SKANDIn sisältötiedoista.",
     "home.sections.hotels.title": "Tutustumisen arvoisia hotelleja",
-    "home.sections.hotels.copy": "SKANDIn valitsemat hotellit ajantasaisilla Duffel Stays -hinnoilla.",
+    "home.sections.hotels.copy": "SKANDIn valitsemat hotellit ajantasaisin hinnoin.",
     "home.sections.inspiration.title": "Matkainspiraatiota",
     "home.sections.inspiration.copy": "SKANDIn valitsemia tarinoita, oppaita ja ideoita. Vain julkaistu inspiraatio näkyy täällä.",
-    "home.card.liveStay": "Ajantasainen Duffel-hinta",
+    "home.card.liveStay": "Ajantasainen hotellihinta",
     "home.card.sevenNights": "7 yön majoitus",
     "home.card.checkLive": "Tarkista ajantasainen hinta",
     "home.card.readMore": "Lue lisää",
@@ -1527,18 +1527,18 @@ const I18N = {
     "home.sections.offers.title": "Meilleures offres",
     "home.sections.offers.copy": "Les promotions, la Signature Collection et les offres saisonnières sont gérées depuis le gestionnaire de contenu SKANDI.",
     "home.sections.hotels.title": "Des hôtels à découvrir",
-    "home.sections.hotels.copy": "Des hôtels SKANDI sélectionnés avec des prix actuels via Duffel Stays.",
+    "home.sections.hotels.copy": "Des hôtels SKANDI sélectionnés avec des prix actuels.",
     "home.sections.inspiration.title": "Inspiration voyage",
     "home.sections.inspiration.copy": "Histoires, guides et idées sélectionnés par SKANDI. Seuls les contenus publiés apparaissent ici.",
-    "home.card.liveStay": "Prix Duffel actuel",
+    "home.card.liveStay": "Prix actuel de l’hôtel",
     "home.card.sevenNights": "Séjour de 7 nuits",
     "home.card.checkLive": "Voir le prix actuel",
     "home.card.readMore": "En savoir plus",
     "home.sections.hotels.title": "Des hôtels à découvrir",
-    "home.sections.hotels.copy": "Des hôtels SKANDI sélectionnés avec des prix actuels via Duffel Stays.",
+    "home.sections.hotels.copy": "Des hôtels SKANDI sélectionnés avec des prix actuels.",
     "home.sections.inspiration.title": "Inspiration voyage",
     "home.sections.inspiration.copy": "Histoires, guides et idées sélectionnés par SKANDI. Seuls les contenus publiés apparaissent ici.",
-    "home.card.liveStay": "Prix Duffel actuel",
+    "home.card.liveStay": "Prix actuel de l’hôtel",
     "home.card.sevenNights": "Séjour de 7 nuits",
     "home.card.checkLive": "Voir le prix actuel",
     "home.card.readMore": "En savoir plus",
@@ -1979,10 +1979,10 @@ const I18N = {
     "home.sections.offers.title": "Top-Angebote",
     "home.sections.offers.copy": "Kampagnen, Signature Collection und Saisonangebote werden über SKANDI-Inhaltsdatensätze gesteuert.",
     "home.sections.hotels.title": "Hotels, die sich zu entdecken lohnen",
-    "home.sections.hotels.copy": "Ausgewählte SKANDI-Hotels mit aktuellen Preisen von Duffel Stays.",
+    "home.sections.hotels.copy": "Ausgewählte SKANDI-Hotels mit aktuellen Preisen.",
     "home.sections.inspiration.title": "Reiseinspiration",
     "home.sections.inspiration.copy": "Geschichten, Guides und Ideen von SKANDI. Hier erscheinen nur veröffentlichte Inhalte.",
-    "home.card.liveStay": "Aktueller Duffel-Preis",
+    "home.card.liveStay": "Aktueller Hotelpreis",
     "home.card.sevenNights": "7 Nächte",
     "home.card.checkLive": "Aktuellen Preis prüfen",
     "home.card.readMore": "Mehr erfahren",
@@ -2205,10 +2205,10 @@ const I18N = {
     "home.sections.offers.title": "ข้อเสนอที่ดีที่สุด",
     "home.sections.offers.copy": "โปรโมชัน Signature Collection และข้อเสนอตามฤดูกาลจะได้รับการจัดการผ่านระบบจัดการเนื้อหาของ SKANDI",
     "home.sections.hotels.title": "โรงแรมที่น่าสนใจ",
-    "home.sections.hotels.copy": "โรงแรมที่ SKANDI คัดสรรพร้อมราคาปัจจุบันจาก Duffel Stays",
+    "home.sections.hotels.copy": "โรงแรมที่ SKANDI คัดสรรพร้อมราคาปัจจุบัน",
     "home.sections.inspiration.title": "แรงบันดาลใจในการเดินทาง",
     "home.sections.inspiration.copy": "เรื่องราว คู่มือ และไอเดียที่ SKANDI คัดสรร โดยจะแสดงเฉพาะเนื้อหาที่เผยแพร่แล้ว",
-    "home.card.liveStay": "ราคา Duffel ปัจจุบัน",
+    "home.card.liveStay": "ราคาโรงแรมปัจจุบัน",
     "home.card.sevenNights": "พัก 7 คืน",
     "home.card.checkLive": "ตรวจสอบราคาปัจจุบัน",
     "home.card.readMore": "อ่านเพิ่มเติม",
@@ -2755,7 +2755,7 @@ function send(type,payload={}) {
 function requestBootstrap(refresh=false) {
   send(refresh?"HOME_REFRESH":"HOME_READY",{
     settings:{...SKANDI_USER_SETTINGS},
-    priceSearch:{checkInDate:state.dateRanges.holidays.from,checkOutDate:state.dateRanges.holidays.to,
+    priceSearch:{currency:SKANDI_USER_SETTINGS.currency,language:SKANDI_USER_SETTINGS.language,checkInDate:state.dateRanges.holidays.from,checkOutDate:state.dateRanges.holidays.to,
       adults:state.adults,children:state.children,infants:state.infants,
       childAges:[...state.childAges],infantAges:[...state.infantAges],rooms:1}
   });
@@ -3292,7 +3292,7 @@ function imageIdentity(photo) {
 function tripRelevance(item, recent) {
   if (!recent) return 0;
   const hotel = recent.accommodationId;
-  if (hotel && [item.id,item.duffelAccommodationId].includes(hotel)) return 4;
+  if (hotel && [item.id,item.nuiteeHotelId,item.duffelAccommodationId].includes(hotel)) return 4;
   const key = normalize(recent.destinationCode || recent.destinationSlug);
   if (key && [item.code,item.slug,item.priceLookup?.destination].some(value=>normalize(value)===key)) return 3;
   const airport = recent.destinationIata || recent.destination;
@@ -3318,7 +3318,7 @@ function discoveryPrice(item, kind) {
   if (item.livePriceFound !== true || item.currency !== SKANDI_USER_SETTINGS.currency) return "";
   const period = item.pricePeriod || {};
   if (!(priceExpiry(item) > Date.now())) return "";
-  const isStay = ["DUFFEL_EXACT_HOTEL", "DUFFEL_DESTINATION_STAY"].includes(item.livePriceType);
+  const isStay = ["NUITEE_EXACT_HOTEL","NUITEE_DESTINATION_STAY","DUFFEL_EXACT_HOTEL", "DUFFEL_DESTINATION_STAY"].includes(item.livePriceType);
   if (kind==="PACKAGE" && (isStay || item.homePriceProductType!=="charter_package"))return "";
   const from = isStay ? period.checkInDate : period.departureDate;
   const to = isStay ? period.checkOutDate : period.returnDate;
@@ -3444,7 +3444,7 @@ function renderComparison(hotels){
   const [first,second]=selected.map(c=>c.item.pricePeriod||{});
   const comparable=second && first.checkInDate && first.checkOutDate && first.rooms>0 &&
     ["checkInDate","checkOutDate","rooms","adults","children","infants","childAges","infantAges"].every(k=>JSON.stringify(first[k])===JSON.stringify(second[k])) &&
-    selected.every(c=>c.item.livePriceType==="DUFFEL_EXACT_HOTEL"&&discoveryPrice(c.item,"HOTEL"));
+    selected.every(c=>["DUFFEL_EXACT_HOTEL","NUITEE_EXACT_HOTEL"].includes(c.item.livePriceType)&&discoveryPrice(c.item,"HOTEL"));
   box.innerHTML=`<div class="home-section-head"><h3>${esc(planText("compareTitle"))} · ${selected.length}/2</h3>
     <button type="button" class="home-text-button" data-clear-pair>${esc(skandiTranslate("home.date.clear"))}</button></div>
     <div class="home-pair">${selected.map(({item,title,id})=>{
@@ -3622,7 +3622,7 @@ function renderDiscovery() {
   currency.textContent=SKANDI_USER_SETTINGS.currency;
   const max=budget.validity.valid?budget.valueAsNumber:0;
   const eligible=c=>(!onlySaved||savedIds().includes(c.id))&&(!Number.isFinite(max)||(
-    ["DUFFEL_EXACT_HOTEL","DUFFEL_DESTINATION_STAY"].includes(c.item.livePriceType) &&
+    ["NUITEE_EXACT_HOTEL","NUITEE_DESTINATION_STAY","DUFFEL_EXACT_HOTEL","DUFFEL_DESTINATION_STAY"].includes(c.item.livePriceType) &&
     c.item.fromPrice<=max && Boolean(discoveryPrice(c.item,c.item.entityType))));
   const empty=`<p class="home-empty-selection" role="status">${esc(Number.isFinite(max)?planText("stayEmpty"):copy("noMatches"))}</p>`;
 

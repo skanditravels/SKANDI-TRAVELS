@@ -1,5 +1,9 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-31 · Nuitée Connect
+
+The existing hotel workbench and receiver retain their `DUFFEL_*` message names for compatibility. New destination searches use Nuitée. Saved legacy identifiers stay with Duffel. New supplier purchases require write access and an open, active ALTEA booking. The server records a `NUITEE` hotel component, preserving Duffel flight orders. A pending booking or failed local sync requires supplier review. Retrieve or cancel a Nuitée booking only through the linked component. Review any refund separately. See [the booking rollout guide](../../skandi-embeds/booking/README.md) for secrets, environment checks and database prerequisites.
+
 ## INFO / LOG · 2026-12-30 · Independent service and order reads
 
 This supersedes the service startup wiring below. The same verified page, controller, component ID and receiver are still in use.

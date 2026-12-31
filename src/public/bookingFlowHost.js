@@ -50,7 +50,7 @@ function chosenOffer(item, msg) {
   const search = currentSearch.search;
   if (packageTrip && search.budgetCurrency === rate.totalCurrency && amount > search.maxTripTotal)
     throw new Error('This choice exceeds your trip budget. Change your selection or remove the budget.');
-  return {...item, rateId:rate.id, stayRateId:rate.id, staySearchResultId:stayId(item),
+  return {...item, ...(rate.nuiteeToken?{nuiteeToken:rate.nuiteeToken}:{}), rateId:rate.id, stayRateId:rate.id, staySearchResultId:stayId(item),
     ...(air ? {flight:air,flightOfferId:air.id} : {}), price:{amount,currency:rate.totalCurrency}};
 }
 async function loadRooms(msg) {
@@ -60,21 +60,22 @@ async function loadRooms(msg) {
   if (!item || !id) throw new Error('This stay is no longer available. Refresh the search.');
   const response = {offerId:itemId(item), requestId:text(msg.requestId)};
   try {
-    const result = await bounded(fetchStayRates({searchResultId:id}),45000);
+    const nuiteeToken=item.nuiteeToken||item.stay?.nuiteeToken;
+    const result = await bounded(fetchStayRates({searchResultId:id,...(nuiteeToken?{nuiteeToken}:{})}),45000);
     if (source !== currentSearch || cartId) return;
     if (result?.searchResultId !== id) throw new Error('We could not verify these rooms. Try again.');
     const rates = result.rates.filter(r => r.totalAmountConfirmed !== false && Number(r.totalAmount)>0 &&
       r.totalCurrency === item.price?.currency && r.quantityAvailable !== 0 && !offerExpired(r) &&
-      !r.loyaltyProgrammeRequired && /^rat_[a-z0-9_]+$/i.test(r.rateId || r.id))
+      !r.loyaltyProgrammeRequired && (nuiteeToken ? r.nuiteeToken && /^ntr_[a-f0-9]{32}$/.test(r.id) : /^rat_[a-z0-9_]+$/i.test(r.rateId || r.id)))
       .map(r => ({
-        id:r.rateId || r.id, roomName:r.roomName, roomDescription:r.roomDescription, roomPhotos:r.roomPhotos,
+        id:r.rateId || r.id, ...(r.nuiteeToken?{nuiteeToken:r.nuiteeToken}:{}), roomName:r.roomName, roomDescription:r.roomDescription, roomPhotos:r.roomPhotos,
         roomBeds:r.roomBeds, maxOccupancy:r.maxOccupancy, name:r.name, boardType:r.boardType, benefits:r.benefits,
         totalAmount:r.totalAmount, totalCurrency:r.totalCurrency, cancellationTimeline:r.cancellationTimeline,
         conditions:r.conditions, dueAtAccommodationAmount:r.dueAtAccommodationAmount,
         dueAtAccommodationCurrency:r.dueAtAccommodationCurrency, expiresAt:r.expiresAt
       })).sort((a,b)=>a.totalAmount-b.totalAmount);
     roomRates.set(id,rates);
-    send('BOOKING_ROOMS_RESULT',{...response,rates});
+    send('BOOKING_ROOMS_RESULT',{...response,rates:rates.map(({nuiteeToken,...room})=>room)});
   } catch(error) {
     if(source === currentSearch && !cartId)send('BOOKING_ROOMS_RESULT',{...response,error:bookingError(error)});
   }
@@ -126,6 +127,14 @@ function bookingError(error){
 }
 function send(type,payload={},extra={}){
   if(!html||typeof html.postMessage!=='function')return;
+  // Keep sealed hotel selections on the host, including restored searches.
+  if(type==='BOOKING_SEARCH_RESULTS'&&Array.isArray(payload.items)){
+    payload={...payload,items:payload.items.map(({nuiteeToken,stay,...item})=>{
+      if(!stay)return item;
+      const {nuiteeToken:stayToken,...publicStay}=stay;
+      return {...item,stay:publicStay};
+    })};
+  }
   const message={source:PARENT,type,payload,journey:2,language:preferredDocumentLanguage(),...extra,timestamp:new Date().toISOString()};
   if(['BOOKING_SEARCH_RESULTS','BOOKING_CART_LOADED','BOOKING_EXTRAS_LOADED','SIGNATURE_TRANSFER_OPTIONS','APIS_CART_RULES_LOADED','SEATMAP_LOADED','BOOKING_REVIEW_LOADED','PAYMENT_SESSION_LOADED','CONFIRMATION_LOADED','BOOKING_DOCUMENTS_LOADED'].includes(type))lastResponse=message;
   if(ready)html.postMessage(message);
@@ -401,7 +410,15 @@ async function processMessage(msg){
     const c=await withLoginCart(cart);
     return goStep(allowedStep(step,c));
   }
-  if(t==='BOOKING_SEARCH_REFRESH'&&!cartId)return searchOffers(true);
+  if(t==='BOOKING_SEARCH_REFRESH'&&!cartId){
+    if(msg.guestNationality && step==='offer' && searchContext && !searchJob){
+      const code=text(msg.guestNationality).toUpperCase();
+      if(!/^[A-Z]{2}$/.test(code))throw Error('Enter a two-letter nationality code.');
+      const path=startBookingSearch({...searchContext.search,guestNationality:code},'BOOKING_RETRY');
+      return startSearch(new URLSearchParams(path.split('?')[1]).get('searchId'));
+    }
+    return searchOffers(true);
+  }
   if(t==='BOOKING_BROWSE_HOTEL' && step==='offer' && !cartId && !searchJob){
     const row=currentSearch?.hotelDirectory?.find(h=>h.id===text(msg.id));
     if(row)return locationApi.to(row.path);

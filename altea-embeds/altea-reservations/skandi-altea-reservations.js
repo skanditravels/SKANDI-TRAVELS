@@ -572,6 +572,19 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
 
 
     function post(type, payload = {}, options = {}) {
+      if(type==="DUFFEL_FETCH_STAY_RATES"&&String(payload.searchResultId).startsWith("nts_")){
+        payload={...payload,nuiteeToken:state.stayResults.find(row=>row.id===payload.searchResultId)?.nuiteeToken};
+      }
+      if(type==="DUFFEL_QUOTE_STAY"&&String(payload.rateId).startsWith("ntr_")){
+        payload={...payload,searchResultId:state.selectedStayResult,
+          nuiteeToken:state.stayRates.find(rate=>rate.id===payload.rateId)?.nuiteeToken};
+      }
+      if(type==="DUFFEL_CREATE_STAY_BOOKING"&&String(payload.quoteId).startsWith("ntq_")){
+        if(!payload.alteaBookingId||payload.quoteId!==state.stayQuote?.id){
+          toast("Hotel not booked","Open an ALTEA file and select a current room quote.","warning");return null;
+        }
+        payload={...payload,nuiteeToken:state.stayQuote.nuiteeToken};
+      }
       // Retrieval from Home follows ARD Web semantics: open a record tab first,
       // then let the response populate that PNR tab.
       if (isHomeSession() && RETRIEVAL_REQUEST_TYPES.has(type)) {

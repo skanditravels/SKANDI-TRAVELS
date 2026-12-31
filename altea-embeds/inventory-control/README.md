@@ -1,5 +1,9 @@
 # INFO / LOG — Inventory Control
 
+## INFO / LOG · 2026-12-31 · Nuitée Connect
+
+Under a hotel’s property channels, add **Nuitée** and its verified `lp…` identifier. The saved active channel, revision, nationality, stay dates and party determine the availability check. Prebooking the selected rate for review never releases sales or charges the agency. Existing direct Duffel property mappings remain available. Multiple different active Nuitée IDs block direct mapping. Use [the booking rollout guide](../../skandi-embeds/booking/README.md) before activating this supplier.
+
 ## 2026-12-11 — Tiqets Essential foundation (staff-only)
 
 Production partner 192199; server-only Wix secret TIQETS_API_KEY. Existing Supplier Directory → Tiqets attractions & tickets supports exact numeric product lookup, bounded filtering of the initial catalogue response, supplier details, date-range API diagnostics, draft import under an existing city/area, and revision-reviewed refresh. Existing canonical inventory master, audit, staff authorization, dispatcher and receiver are reused. No schema migration, live import, automatic publication, media reuse or native booking. The product mapping is source TIQETS plus source_reference and a deterministic TIQ-<id> code. Drafts remain hidden from customers and ALTEA; local capacity writes and sales release are blocked. Existing editorial data is kept on refresh; supplier snapshot ownership is server-side.

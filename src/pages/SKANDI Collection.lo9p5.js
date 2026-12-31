@@ -44,7 +44,7 @@ function project(item){
   const country=hierarchy.country, region=hierarchy.region, city=hierarchy.city||hierarchy.destination;
   const airport=record?geo.airportFor(record):null;
   const destinationAirport=iata(airport?.details?.iata||airport?.code);
-  const accommodationId=/^acc_[a-z0-9]+$/i.test(text(d.duffelAccommodationId||d.providerAccommodationId))?text(d.duffelAccommodationId||d.providerAccommodationId):"";
+  const accommodationId=geo.stayMapping(record);
   const interests=[...arr(d.tags),...arr(d.goodFor),...arr(d.interests)].filter(v=>typeof v==="string").map(v=>text(v,80)).filter(Boolean).slice(0,30);
   return {...item,path:routeFor(item,record),country:country?.name||item.country||"",countryCode:country?.code||"",region:region?.name||"",city:city?.name||item.city||"",interests:[...new Set(interests)],destinationAirport,
     canPlan:Boolean(destinationAirport&&item.tier==="SELECT"&&(item.type==="destinations"||item.type==="hotels"&&accommodationId)),
@@ -70,8 +70,8 @@ function searchCriteria(payload){
   if(!origin||origin===destination||!departureDate||!returnDate||returnDate<=departureDate||departureDate<new Date().toISOString().slice(0,10)||!adults||!rooms||children.length>6||children.includes(null))throw Error("COLLECTION_SEARCH_INVALID");
   const search=geo.v9BookingSearch({tripType:"package",origin,originIata:origin,destination,destinationIata:destination,departureDate,returnDate,adults,children:children.length,childAges:children,rooms,language:lang(payload.language),currency:currency(payload.currency),collectionLevel:"SELECT",skandiTier:"SELECT"},record);
   if(selected.type==="hotels"){
-    const d=object(record.details),aid=text(d.duffelAccommodationId||d.providerAccommodationId);
-    if(!/^acc_[a-z0-9]+$/i.test(aid))throw Error("COLLECTION_HOTEL_NOT_MAPPED");
+    const aid=geo.stayMapping(record);
+    if(!aid)throw Error("COLLECTION_HOTEL_NOT_MAPPED");
     search.accommodationId=aid;
   }
   return search;
