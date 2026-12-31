@@ -9905,6 +9905,61 @@ function HotelDistributionInspector({record}){
   return html`<div className="smartgroup full"><div className="paneltitle">Distribution readiness</div><small>Configuration check only. Validity dates, occupancy, actual supplier prices and live availability must still be checked on the selected stay.</small>
   ${rows.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Selling configuration</th><th>Physical room</th><th>Mapped channels / rate plans</th><th>Review</th></tr></thead><tbody>${rows.map(r=>html`<tr><td>${r.name}</td><td>${r.room}</td><td>${[...r.channels,...r.plans].join(" · ")||"—"}</td><td>${r.reasons.join("; ")||(record.details?.hotelInventoryMode==="CONTRACTED_ALLOTMENT"?"Configured — local planning, not released":record.details?.hotelInventoryMode==="REQUEST_ONLY"?"Request only — confirm with supplier":"Configured — live offer required")}</td></tr>`)}</tbody></table></div>`:html`<small>No selling configurations yet.</small>`}</div>`;
 }
+function NuiteeUsage(){
+  const [data,setData]=useState(null), [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState(""), [limit,setLimit]=useState(null);
+  const [unit,setUnit]=useState(null), [budget,setBudget]=useState(null);
+  const pending=useRef(false);
+  const usage=data?.usage, calls=usage?.calls||{};
+  const usd=n=>n.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:6});
+  async function read(save=false){
+    if(pending.current)return;
+    const settings={};
+    if(save){
+      if(!data?.canEdit)return;
+      if(!Number.isInteger(limit)||limit<0||limit>1000000)return setMessage("Enter a whole number from 0 to 1,000,000.");
+      const unitMicros=unit==null?null:Math.round(unit*1e6);
+      const budgetCents=budget==null?null:Math.round(budget*100);
+      if((unit==null)!==(budget==null) || (unit!=null && (unitMicros<1 || unitMicros>1e8 ||
+         budgetCents<0 || budgetCents>1e8 || unitMicros/1e6!==unit || budgetCents/100!==budget)))
+        return setMessage("Enter both USD fields or clear both. Use up to six decimals per search and two for the monthly budget.");
+      Object.assign(settings,{save:true,mode:usage.mode,revision:usage.revision,limit,unitMicros,budgetCents});
+    }
+    pending.current=true;setBusy(true);setMessage("");
+    try{
+      const res=await request("INVENTORY_V9_NUITEE_USAGE",settings);
+      if(!res?.ok||!res.usage)throw Error("Missing usage");
+      const value=res.usage;
+      setData(res);setLimit(value.limit);
+      setUnit(value.unitMicros==null?null:value.unitMicros/1e6);
+      setBudget(value.budgetCents==null?null:value.budgetCents/100);
+      if(save)setMessage("Monthly limits saved for "+value.mode+".");
+    }catch(_){
+      setMessage(save?"Could not confirm the change. Refresh usage and check the current limits before retrying.":"Usage unavailable. Check the hotel connection and usage database.");
+    }finally{pending.current=false;setBusy(false)}
+  }
+  return html`<section className="smartgroup full">
+    <div className="paneltitle"><span>Nuitée · SKANDI usage</span>
+      <button className="btn small" type="button" disabled=${busy} onClick=${()=>read()}>${busy?"Checking…":usage?"Refresh usage":"Check usage"}</button></div>
+    <p className="sub">One shared monthly search limit for the website and staff. Resets on the first day of the month at 00:00 UTC.</p>
+    ${usage?html`<div>
+      <strong>${usage.mode.toUpperCase()} · ${usage.month.slice(0,7)} · ${usage.searches.toLocaleString()} of ${usage.limit.toLocaleString()} searches · ${usage.remaining.toLocaleString()} available</strong>
+      ${usage.remaining===0?html`<p className="notice" role="status">New rate searches have stopped. Existing reservations and checkout checks remain available.</p>`
+        :usage.searches>=usage.effectiveLimit*0.8?html`<p className="notice">At least 80% of this month’s allowance has been used.</p>`:null}
+      <p className="sub">Home batches ${calls.home||0} · Hotel searches ${calls.search||0} · Room checks ${calls.rooms||0} · Cache hits ${usage.cacheHits} · Blocked ${usage.blocked}</p>
+      <p className="sub">Prebooks ${calls.prebook||0} · Final checks ${calls.verify||0} · Bookings ${calls.book||0} (${usage.confirmed} confirmed) · Retrieves ${calls.retrieve||0} · Cancellations ${calls.cancel||0} · Failures ${usage.failures}</p>
+      <p>${usage.estimatedMicros==null?"USD budget off. The search limit still applies.":"Estimated search spend "+usd(usage.estimatedMicros/1e6)+" of "+usd(usage.budgetCents/100)+"."}</p>
+      ${data.canEdit?html`<div><div className="formgrid two">
+        <${Field} full label="Monthly searches across all hotels" type="number" min=${0} max=${1000000} step=${1} value=${limit} onChange=${setLimit} disabled=${busy} help="Zero stops new searches. Changes take effect immediately and keep this month’s count."/>
+        <${Field} label="Estimated USD per search" type="number" min=${0.000001} max=${100} step=${0.000001} value=${unit} onChange=${setUnit} disabled=${busy}/>
+        <${Field} label="Monthly search budget (USD)" type="number" min=${0} max=${1000000} step=${0.01} value=${budget} onChange=${setBudget} disabled=${busy}/>
+      </div><p className="sub">Use your agreed upper cost per search or leave both USD fields empty. Estimates cover requests from this integration and can differ from your supplier invoice.</p>
+      <button className="btn small primary" type="button" disabled=${busy} onClick=${()=>read(true)}>Save ${usage.mode} limits</button></div>`:null}
+    </div>`:null}
+    ${message?html`<p className="notice" role="status">${message}</p>`:null}
+  </section>`;
+}
+
 function HotelSupplierAvailability({saved}){
   const record=saved?.record||{};
   const channels=(Array.isArray(record.details?.channels)?record.details.channels:[]).filter(c=>c&&c.active!==false&&((c.provider==="NUITEE"&&/^lp[a-z0-9]{1,64}$/.test(c.propId||""))||(c.provider==="DUFFEL"&&/^acc_[A-Za-z0-9_]+$/.test(c.propId||""))));
@@ -10614,6 +10669,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const renderChannels=()=>html`<div className="card panel ic-record-workspace" ...${point(fieldFocus)}>
     <${HotelDistributionInspector} record=${rec}/>
     ${rec.id&&openRelated?html`<button type="button" className="btn small" disabled=${dirty} onClick=${()=>openRelated({id:rec.id,type:"HOTEL",section:"dated"})}>Open dated room allotments</button>${dirty?html`<small>Save changes before opening dated allotments.</small>`:null}`:null}
+    <${NuiteeUsage}/>
     ${boot.hotelSupplierAvailabilityReview===true?html`<${HotelSupplierAvailability} key=${savedDraft.current.bundleRevision||"new"} saved=${savedDraft.current}/>`:null}
     <div className="paneltitle"><span>Property channels</span>
       <button className="btn primary small" type="button" onClick=${()=>appendDetailRow("channels",{id:newId(),provider:"AMADEUS",propId:hotelProviderPropertyId(d,"AMADEUS"),active:true})}>Add channel</button></div>

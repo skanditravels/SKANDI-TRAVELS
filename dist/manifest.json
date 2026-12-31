@@ -130,8 +130,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/home/skandi-home.receiver.html",
       "receiverFile": "skandi-embeds/home/skandi-home.receiver.html",
-      "sha256": "8ab2ee9a4b8b8f5bc3105ec2245d1ea5e3c4fecbedca82b734dbed410e3520a3",
-      "bytes": 1377114
+      "sha256": "67c0f4fd713f9d5f9db72ee79a9de11d7b768a61935b8273cafcdab3b3363a5b",
+      "bytes": 1377265
     },
     {
       "key": "search",
@@ -3661,8 +3661,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "05a74eddb949a7bd8b9641c25d6944427a49591b618125279e2e1d207f9444a0",
-      "bytes": 976176
+      "sha256": "3ed5601959201795f076aa793532119919e1a9ea0241c600d8641d0073188918",
+      "bytes": 980875
     },
     {
       "key": "uniformCenter",
