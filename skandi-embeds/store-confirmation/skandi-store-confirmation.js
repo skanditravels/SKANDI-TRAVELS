@@ -35,7 +35,7 @@ function setStatus(message,kind=""){
 function friendlyDate(value){
   const d=value?new Date(value):new Date();
   if(Number.isNaN(d.getTime()))return String(value||"");
-  try{return new Intl.DateTimeFormat(undefined,{year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"}).format(d)}catch(_){return d.toLocaleString()}
+  try{return new Intl.DateTimeFormat(globalThis.skandiMarket?.locale,{year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"}).format(d)}catch(_){return d.toLocaleString()}
 }
 function cleanFilePart(value){return String(value||"").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,100)||"Confirmation"}
 function pdfAscii(value){return String(value??"").normalize("NFKD").replace(/[^\x20-\x7E]/g,"-")}

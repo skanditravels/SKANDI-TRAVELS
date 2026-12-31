@@ -49,7 +49,7 @@ function safeUrl(value){
 
 function money(value,currency="USD"){
   try{
-    return new Intl.NumberFormat(undefined,{
+    return new Intl.NumberFormat(globalThis.skandiMarket?.locale,{
       style:"currency",
       currency:currency||"USD"
     }).format(Number(value||0));

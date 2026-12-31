@@ -17,7 +17,7 @@ function post(type,payload={}){window.parent.postMessage({source:SOURCE,type,...
 function esc(v=""){return String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s]))}
 function status(msg,mode=""){const e=$("status");e.textContent=msg||"";e.className=msg?`status show ${mode}`:"status"}
 function arr(v){return Array.isArray(v)?v:String(v||"").split(",").map(x=>x.trim()).filter(Boolean)}
-function fmt(v){if(!v)return "";try{return new Date(v).toLocaleDateString(undefined,{month:"short",year:"numeric"})}catch(e){return String(v)}}
+function fmt(v){if(!v)return "";try{return new Date(v).toLocaleDateString(globalThis.skandiMarket?.locale,{month:"short",year:"numeric"})}catch(e){return String(v)}}
 
 function parseList(v){
   if(Array.isArray(v))return v;

@@ -35,13 +35,16 @@ function nav(path) {
   if (target && isSafeInternalRoute(target)) wixLocationFrontend.to(target);
 }
 
+// A slower request from the previous market must not replace the current catalogue.
+let latestLoad = 0;
 async function load(embed, payload = {}) {
+  const revision = ++latestLoad;
   try {
     send(embed, "PASSPORT_VISA_LOADING", {});
-    send(embed, "PASSPORT_VISA_DATA", await getPublicPassportVisaPayload({
-      language: payload.language || "EN"
-    }));
+    const data = await getPublicPassportVisaPayload({language: payload.language || "EN"});
+    if (revision === latestLoad) send(embed, "PASSPORT_VISA_DATA", data);
   } catch (error) {
+    if (revision !== latestLoad) return;
     send(embed, "PASSPORT_VISA_ERROR", {
       message: error?.publicMessage || error?.message || "Passport and visa guidance is unavailable."
     });

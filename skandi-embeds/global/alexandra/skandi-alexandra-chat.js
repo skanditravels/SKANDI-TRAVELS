@@ -963,7 +963,12 @@
     liveChat.wait();
     const epoch = roomEpoch;
     try {
-      await room.localParticipant.sendText(text, { topic: roomSession?.textTopic || ALEX_TOPIC });
+      // Carry the current preference on each turn, including resumed rooms.
+      // Only the original visitor text appears in the UI and case transcript.
+      const preference = window.skandiMarket?.chosen && window.skandiMarket.settings.language;
+      const replyLanguage = ({EN:'English',SV:'Swedish',NO:'Norwegian Bokmål',DA:'Danish',FI:'Finnish'})[preference];
+      const turn = replyLanguage ? `[SKANDI website · reply in ${replyLanguage}]\n${text}` : text;
+      await room.localParticipant.sendText(turn, { topic: roomSession?.textTopic || ALEX_TOPIC });
       if (epoch !== roomEpoch) return;
       if (clean(input.value) === text) { input.value = ""; input.style.height = "42px"; }
       message("user", text);
@@ -1020,7 +1025,7 @@
     const locale = clean(value, 16).toUpperCase().split(/[-_]/)[0];
     const code = locale === "NB" ? "NO" : locale;
     language = Math.max(0, languages.indexOf(code));
-    host.lang = languages[language].toLowerCase();
+    host.lang = code === 'NO' ? 'nb' : languages[language].toLowerCase();
     const [greeting, dismiss] = GREETING[code] || GREETING.EN;
     $("greetingOpen").textContent = greeting;
     $("greetingDismiss").setAttribute("aria-label", dismiss);
@@ -1063,7 +1068,7 @@
     if (Object.hasOwn(questions, payload.area)) area = payload.area;
     else if (payload.pagePath) area = questionArea(pagePath);
     if (Array.isArray(payload.shortcuts)) shortcuts = payload.shortcuts;
-    if (payload.language) setGreetingLanguage(payload.language);
+    if (payload.language) setGreetingLanguage(window.skandiMarket?.chosen ? window.skandiMarket.settings.language : payload.language);
     else { renderPrompts(); renderTools(); }
     $("alexandraGreeting").hidden = !active || open || payload.greeting !== true;
   }
@@ -1231,7 +1236,8 @@
         break;
     }
   });
-  setGreetingLanguage("EN");
+  window.addEventListener('skandi:market-change',({detail})=>setGreetingLanguage(detail.language));
+  setGreetingLanguage(window.skandiMarket?.settings.language||"EN");
   ready();
   for (const delay of [900, 2600]) setTimeout(() => { if (!configured) ready(); }, delay);
 })();

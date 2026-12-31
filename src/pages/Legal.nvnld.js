@@ -16,6 +16,7 @@ const VERSION = "B-011.1";
 let embed = null;
 let cachedHub = null;
 let loadPromise = null;
+let loadSequence = 0;
 
 function parseMessage(value) {
   if (typeof value === "string") {
@@ -53,7 +54,7 @@ function publicError(error) {
     : "Legal information is temporarily unavailable.";
 }
 
-async function load(force = false) {
+async function load(force = false, language = "") {
   if (!force && cachedHub) {
     post("LEGAL_HUB_DATA", cachedHub);
     return cachedHub;
@@ -61,8 +62,10 @@ async function load(force = false) {
 
   if (loadPromise && !force) return loadPromise;
 
+  const sequence = ++loadSequence;
   loadPromise = (async () => {
-    const result = await getPublicLegalHub({language:preferredDocumentLanguage()});
+    const result = await getPublicLegalHub({language:language || preferredDocumentLanguage()});
+    if (sequence !== loadSequence) return null;
     if (!result || result.ok === false) {
       throw new Error(result?.message || "LEGAL_HUB_LOAD_FAILED");
     }
@@ -72,16 +75,18 @@ async function load(force = false) {
 
   try {
     const result = await loadPromise;
+    if (sequence !== loadSequence) return null;
     post("LEGAL_HUB_DATA", result);
     return result;
   } catch (error) {
+    if (sequence !== loadSequence) return null;
     console.error("[Legal B-011.1] load failed", error);
     post("LEGAL_HUB_ERROR", {
       message: publicError(error)
     });
     return null;
   } finally {
-    loadPromise = null;
+    if (sequence === loadSequence) loadPromise = null;
   }
 }
 
@@ -118,7 +123,8 @@ $w.onReady(() => {
     }
 
     if (message.type === "LEGAL_HUB_REFRESH") {
-      await load(true);
+      cachedHub = null;
+      await load(true, payload.language);
       return;
     }
 

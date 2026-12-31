@@ -31,13 +31,16 @@ function nav(path) {
   if (target && isSafeInternalRoute(target)) wixLocationFrontend.to(target);
 }
 
+// A slower request from the previous market must not replace the current catalogue.
+let latestLoad = 0;
 async function load(embed, payload = {}) {
+  const revision = ++latestLoad;
   try {
     send(embed, "BAGGAGE_LOADING", {});
-    send(embed, "BAGGAGE_DATA", await getPublicBaggagePayload({
-      language: payload.language || "EN"
-    }));
+    const data = await getPublicBaggagePayload({language: payload.language || "EN"});
+    if (revision === latestLoad) send(embed, "BAGGAGE_DATA", data);
   } catch (error) {
+    if (revision !== latestLoad) return;
     send(embed, "BAGGAGE_ERROR", {
       message: error?.publicMessage || error?.message || "Baggage guidance is unavailable."
     });

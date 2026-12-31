@@ -349,6 +349,8 @@ const MOBILE_FOOTER_GATE_POLL_MS = 120;
 const MOBILE_FOOTER_GATE_SCROLL_THRESHOLD = 1;
 
 let alteaRuntimeContext = { workArea:"A", crypticActive:false, officeId:"", lmcMode:false };
+// A default EN/USD value is not evidence that the visitor chose a market.
+let customerSettingsSaved = false;
 let customerSettings = readCustomerSettings();
 const wiredEmbeds = new WeakSet();
 const receiverRequests = new WeakMap();
@@ -413,13 +415,18 @@ function normalizeCustomerSettings(value = {}, fallback = { language:"EN", curre
 function readCustomerSettings(fallback = { language:"EN", currency:"USD" }) {
   try {
     const raw = local.getItem(SETTINGS_STORAGE_KEY);
-    return raw ? normalizeCustomerSettings(JSON.parse(raw), fallback) : fallback;
+    if (!raw) return fallback;
+    const saved = normalizeCustomerSettings(JSON.parse(raw), {});
+    if (!saved.language || !saved.currency) return fallback;
+    customerSettingsSaved = true;
+    return saved;
   } catch (_) {
     return fallback;
   }
 }
 function persistCustomerSettings(value = {}) {
   customerSettings = normalizeCustomerSettings(value, readCustomerSettings(customerSettings));
+  customerSettingsSaved = true;
   try { local.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(customerSettings)); } catch (_) {}
   return { ...customerSettings };
 }
@@ -777,6 +784,7 @@ function masterPayload(extra = {}) {
     version:MASTER_VERSION,
     env:MASTER_ENV,
     settings:{ ...customerSettings },
+    customerSettingsSaved,
     mode:isInternalPath(path) ? "internal" : "customer",
     isInternal:isInternalPath(path),
     isAltea:altea,

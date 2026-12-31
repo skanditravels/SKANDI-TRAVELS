@@ -220,6 +220,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
     cacheSettings();
     updateSettingsUI();
   }
+  window.addEventListener('skandi:market-change',({detail})=>applyParentSettings(detail));
   function setSettingsOpen(open) {
     const menu = $("settingsMenu");
     const header = $("header");
@@ -733,6 +734,13 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
 
     $("settingsBtn")?.addEventListener("click", event => {
       event.stopPropagation();
+      if (window.skandiMarket) {
+        closeDesktopSearch();
+        closeMobile();
+        closeClub();
+        window.skandiMarket.open(event.currentTarget);
+        return;
+      }
 
       const menu = $("settingsMenu");
       if (!menu) return;

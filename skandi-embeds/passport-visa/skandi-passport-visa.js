@@ -8,6 +8,12 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let DATA={requirements:[],guidance:[],destinations:[]};
 let destinationLimit=12;
 let lastSearch=null;
+let pageLanguage=window.skandiMarket?.settings.language||"EN";
+window.addEventListener("skandi:market-change",({detail})=>{
+  if(detail.language===pageLanguage)return;
+  pageLanguage=detail.language;
+  post("PASSPORT_VISA_READY",{language:pageLanguage,version:VERSION});
+});
 
 function post(type,payload={}){
   window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*");
@@ -86,7 +92,7 @@ function search(){
   }
   if(!validateDates())return;
   lastSearch={
-    language:"EN",
+    language:pageLanguage,
     nationality,
     residenceCountry:upper($("residenceCountry").value,3),
     origin:upper($("origin").value,12),
@@ -135,7 +141,7 @@ window.addEventListener("message",event=>{
   if(typeof message==="string"){try{message=JSON.parse(message)}catch(_){return}}
   if(!message||message.source!==PARENT)return;
   if(message.type==="PASSPORT_VISA_HOST_READY"){
-    post("PASSPORT_VISA_READY",{language:"EN",version:VERSION});
+    post("PASSPORT_VISA_READY",{language:pageLanguage,version:VERSION});
     return;
   }
   if(message.type==="PASSPORT_VISA_LOADING"){
@@ -169,5 +175,5 @@ window.addEventListener("message",event=>{
   }
 });
 
-post("PASSPORT_VISA_READY",{language:"EN",version:VERSION});
+post("PASSPORT_VISA_READY",{language:pageLanguage,version:VERSION});
 })();

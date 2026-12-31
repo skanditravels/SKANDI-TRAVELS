@@ -32,13 +32,16 @@ function nav(path) {
   if (target && isSafeInternalRoute(target)) wixLocationFrontend.to(target);
 }
 
+// A slower request from the previous market must not replace the current catalogue.
+let latestLoad = 0;
 async function load(embed, payload = {}) {
+  const revision = ++latestLoad;
   try {
     send(embed, "INSURANCE_LOADING", {});
-    send(embed, "INSURANCE_DATA", await getPublicInsurancePayload({
-      language: payload.language || "EN"
-    }));
+    const data = await getPublicInsurancePayload({language: payload.language || "EN"});
+    if (revision === latestLoad) send(embed, "INSURANCE_DATA", data);
   } catch (error) {
+    if (revision !== latestLoad) return;
     send(embed, "INSURANCE_ERROR", {
       message: error?.publicMessage || error?.message || "Travel insurance information is unavailable."
     });

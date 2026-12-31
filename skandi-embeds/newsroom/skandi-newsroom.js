@@ -33,7 +33,7 @@ function fmt(value){
   const d=new Date(value);
   return Number.isNaN(d.getTime())
     ? String(value)
-    : d.toLocaleDateString(undefined,{year:"numeric",month:"short",day:"2-digit"});
+    : d.toLocaleDateString(globalThis.skandiMarket?.locale,{year:"numeric",month:"short",day:"2-digit"});
 }
 
 function toast(message){

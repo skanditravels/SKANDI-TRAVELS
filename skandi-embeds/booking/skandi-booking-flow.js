@@ -62,7 +62,7 @@ const num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Nu
 const cash=(v,c=S.cart?.currency||S.search?.currency||'USD')=>{const n=num(v);if(n===null)return '—';try{return new Intl.NumberFormat(bookingLang(),{style:'currency',currency:c}).format(n)}catch{return `${esc(c)} ${n.toFixed(2)}`}};
 const str=(v,f='')=>String(v??f);
 const price=x=>{if(x&&typeof x==='object')return cash(x.amount??x.totalAmount??x.total,x.currency??x.totalCurrency??S.cart?.currency);return cash(x)};
-const dt=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))};
+const dt=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleString(bookingLang(),{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}))};
 const day=v=>{if(!v)return '—';const d=new Date(/^\d{4}-\d{2}-\d{2}$/.test(v)?v+"T12:00:00":v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleDateString(bookingLang(),{year:'numeric',month:'short',day:'numeric'}))};
 const url=x=>{try{const u=new URL(str(x));return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}};
 const card=(title,body,cls='')=>`<article class="panel ${cls}"><div class="panel-head"><h2>${esc(title)}</h2></div><div class="panel-body">${body}</div></article>`;
@@ -185,7 +185,7 @@ const words = {
   docs:['Travel documents','Resehandlingar','Reisedokumenter','Rejsedokumenter','Matkustusasiakirjat']
 };
 function bookingLang(){
-  const language=str(S.search?.language||S.search?.locale||S.language||document.documentElement.lang||'en').toLowerCase().slice(0,2);
+  const language=str(window.skandiMarket?.chosen&&window.skandiMarket.settings.language||S.search?.language||S.search?.locale||S.language||document.documentElement.lang||'en').toLowerCase().slice(0,2);
   return language==='nb'?'no':['en','sv','no','da','fi'].includes(language)?language:'en';
 }
 function label(key){return words[key]?.[['en','sv','no','da','fi'].indexOf(bookingLang())]||words[key]?.[0]||key}
@@ -218,6 +218,8 @@ function renderStepper(){
     view.querySelector('.eyebrow').textContent=guided?label(current):'SKANDI Travels';
   }
 }
+// The stepper has its own translated labels. Leave form values and payment frames in place.
+listen(window,'skandi:market-change',renderStepper);
 function tileId(x){return str(x?.id||x?.staySearchResultId)}
 function stayData(x){return x.stay||x}
 function activeHoliday(){return S.offers.find(item=>tileId(item)===holiday.detail)}

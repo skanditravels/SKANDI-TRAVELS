@@ -17,6 +17,12 @@ let data={
   settings:{}
 };
 let loaded=false;
+let hubLanguage="EN";
+window.addEventListener("skandi:market-change",({detail})=>{
+  if(detail.language===hubLanguage)return;
+  hubLanguage=detail.language;
+  post("LEGAL_HUB_REFRESH",{language:hubLanguage});
+});
 let bridgeSettled=false;
 let bridgeRetries=0;
 let bridgeRetryTimer=null;
@@ -57,7 +63,7 @@ function formatDate(value){
   const date=new Date(`${raw}T12:00:00Z`);
   return Number.isNaN(date.getTime())
     ?""
-    :date.toLocaleDateString(undefined,{
+    :date.toLocaleDateString(globalThis.skandiMarket?.locale,{
       year:"numeric",
       month:"short",
       day:"numeric",
