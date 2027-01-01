@@ -5201,13 +5201,12 @@ function RoomGallery({record,media,room,index,sells,setDraft,makeId,setBusy,setT
       onClose=${()=>setLibrary(false)} onMany=${attach} onSelect=${asset=>attach([asset])} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </section>`;
 }
-function HotelRoomWorkspace({record,catalog,media=[],setDraft,setBusy,setToast,update,editDetailRow,editPhysicalRoomCode,appendDetailRow,dropDetailRow,makeId}){
+function HotelRoomWorkspace({record,catalog,media=[],selected,setSelected,setDraft,setBusy,setToast,update,editDetailRow,editPhysicalRoomCode,appendDetailRow,dropDetailRow,makeId}){
   const details=record.details||{};
   const rooms=Array.isArray(details.rooms)?details.rooms:[];
   const sells=Array.isArray(details.sellingRooms)?details.sellingRooms:[];
   const mappings=Array.isArray(details.mappings)?details.mappings:[];
   const plans=Array.isArray(record.commercial?.hotelRatePlans)?record.commercial.hotelRatePlans:[];
-  const [selected,setSelected]=useState(0);
   const [newConfiguration,setNewConfiguration]=useState("");
   const index=Math.min(selected,Math.max(0,rooms.length-1));
   const room=rooms[index];
@@ -5258,9 +5257,9 @@ function HotelRoomWorkspace({record,catalog,media=[],setDraft,setBusy,setToast,u
   };
   return html`<div className="card panel ic-record-workspace">
     <div className="paneltitle"><span>Rooms & rates</span><button type="button" className="btn small primary" onClick=${()=>addRoom()}>Add room</button></div>
-    ${room?html`<div className="ic-record-workspace"><${Field} label="Room" type="select" value=${String(index)}
-      options=${rooms.map((item,i)=>({value:String(i),label:[item.code,item.name].filter(Boolean).join(" · ")||"New room"}))}
-      onChange=${value=>setSelected(Number(value))}/>
+    ${room?html`<div className="ic-record-workspace">
+      <${HotelRoomFinder} rooms=${rooms} sells=${sells} index=${index} select=${setSelected} media=${media}/>
+      <div className="hd-room-title">Editing · ${room.name||room.code||"New room"}${room.nuiteeRoomId?" · Nuitée "+room.nuiteeRoomId:""}</div>
       <div className="smartobject">
         <div className="formgrid two">
           <${Field} label="Room name" value=${room.name||""} onChange=${value=>edit("name",value)}/>
@@ -5434,10 +5433,76 @@ function NuiteePhotoPreview({photo,alt}){
   if(failed)return html`<span className="nt-no-photo">Preview unavailable</span>`;
   return html`<img loading="lazy" referrerPolicy="no-referrer" src=${photo.url} alt=${photo.caption||alt} onError=${()=>setFailed(true)}/>`;
 }
-function NuiteePropertyImport({draft,makeId,apply,geography}){
+function hotelPhotoSelection(photos,selected,limit,mode){
+  const next=new Set([...selected].filter(path=>!path.startsWith("photo:")));
+  const groups=new Set();
+  let count=0;
+  for(const p of photos){
+    if(count>=limit||mode==="none")break;
+    if(p.room&&!selected.has("room:"+p.room))continue;
+    if(mode==="covers"&&groups.has(p.room||""))continue;
+    groups.add(p.room||"");
+    next.add(p.path);count++;
+  }
+  return next;
+}
+function hotelPhotoRetry(draft,report){
+  // Re-resolve room IDs from the current editor. Never reapply scalar values or a stale room list.
+  const d=draft.record.details||{},links=new Map();
+  if(nuiteePropertyLink(d).id!==report.hotelId)throw new Error("The supplier link changed. Check the hotel before retrying.");
+  if(!report.expires||Date.now()>=report.expires)throw new Error("Photo links expired. Refresh the hotel first.");
+  const photos=[];
+  for(const photo of report.pending){
+    if(photo.room){
+      const matches=(d.rooms||[]).filter(r=>r.nuiteeHotelId===report.hotelId&&r.nuiteeRoomId===photo.room);
+      if(matches.length!==1||!matches[0].id||matches[0].id!==report.links.get(photo.room))
+        throw new Error("A linked room changed. Refresh the hotel to review the new room links.");
+      links.set(photo.room,matches[0].id);
+    }
+    if(!(draft.media||[]).some(m=>m.payload?.nuiteePhotoKey===photo.key&&roomMediaLink(m)===(links.get(photo.room)||"")))photos.push(photo);
+  }
+  if(photos.length+(draft.media||[]).length>80)throw new Error("There is no longer enough space for this batch. Review the gallery first.");
+  return {photos,links};
+}
+async function copyHotelPhotos(next,links,photos,stop,progress){
+  const assets=new Map(),failed=[],pending=[];
+  let added=0,done=0;
+  for(let i=0;i<photos.length&&!stop.current;i+=2){
+    const pair=photos.slice(i,i+2);
+    progress("Copying photos · "+done+" of "+photos.length);
+    const reads=pair.map(p=>{
+      if(!assets.has(p.key))assets.set(p.key,request("INVENTORY_V9_NUITEE_PHOTO",{ticket:p.ticket})
+        .then(r=>{if(r?.key!==p.key||!r.asset?.publicUrl)throw new Error("Image could not be verified.");return r.asset;}));
+      return assets.get(p.key);
+    });
+    const results=await Promise.allSettled(reads);
+    results.forEach((r,j)=>{
+      const p=pair[j];done++;
+      if(r.status==="rejected"){
+        pending.push(p);failed.push((p.caption||"Photo "+done)+" · "+(r.reason?.message||"Copy failed."));return;
+      }
+      if(addNuiteePhoto(next,p,links,r.value))added++;
+    });
+  }
+  if(done<photos.length){pending.push(...photos.slice(done));failed.push((photos.length-done)+" photos skipped after stopping.");}
+  return {added,failed,pending};
+}
+
+
+function NuiteePropertyImport({draft,makeId,apply,geography,directory,startImport,importHint}){
+  const [report,setReport]=useState(null),dialog=useRef(null),lock=useRef(false),stop=useRef(false);
+  const [retryOnly,setRetryOnly]=useState(false),[scope,setScope]=useState("all");
+  const launched=useRef(false);
+  useEffect(()=>{
+    if(startImport&&!launched.current){launched.current=true;show()}
+  },[startImport]);
+  useEffect(()=>{
+    if(!report?.pending?.length)return;
+    const timer=setTimeout(()=>setReport(old=>old===report?{...old,pending:[],links:new Map(),expires:0}:old),Math.max(0,report.expires-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[report]);
   const [open,setOpen]=useState(false),[id,setId]=useState(""),[preview,setPreview]=useState(null);
   const [selected,setSelected]=useState(new Set()),[busy,setBusy]=useState(""),[message,setMessage]=useState("");
-  const [report,setReport]=useState(null),dialog=useRef(null),lock=useRef(false),stop=useRef(false);
   const rec=draft.record,d=rec.details||{};
   const fields=preview?nuiteeChanges(draft,preview):[];
   const rooms=preview?nuiteeRooms(d,preview):[];
@@ -5448,16 +5513,12 @@ function NuiteePropertyImport({draft,makeId,apply,geography}){
   const chosen=available.filter(p=>selected.has(p.path));
   const toggle=(path,checked)=>setSelected(old=>{const next=new Set(old);if(checked)next.add(path);else next.delete(path);return next;});
   const photoLimit=Math.max(0,Math.min(50,80-(draft.media||[]).length));
-  const pickPhotos=(all)=>setSelected(old=>{
-    const next=new Set([...old].filter(x=>!x.startsWith("photo:")));
-    if(all)available.slice(0,photoLimit).forEach(p=>next.add(p.path));
-    return next;
-  });
+  const pickPhotos=mode=>setSelected(old=>hotelPhotoSelection(available,old,photoLimit,mode));
   const photoCount=chosen.length;
   const display=(value,path)=>Array.isArray(value)?value.join(path==="rating"?" / ":", "):text(value);
   function show(){
-    try{setId(nuiteePropertyLink(d).id);setMessage("");}catch(error){setMessage(error.message);setId("");}
-    setPreview(null);setOpen(true);dialog.current.showModal();
+    try{setId(nuiteePropertyLink(d).id||importHint);setMessage("");}catch(error){setMessage(error.message);setId("");}
+    setPreview(null);setRetryOnly(false);setScope("all");setOpen(true);dialog.current.showModal();
   }
   function close(){
     if(lock.current)return;
@@ -5472,6 +5533,7 @@ function NuiteePropertyImport({draft,makeId,apply,geography}){
       nuiteePropertyLink(d,hotelId);
       const result=await request("INVENTORY_V9_NUITEE_PROPERTY",{hotelId,id:rec.id,bundleRevision:draft.bundleRevision});
       if(!result?.ok||result.hotelId!==hotelId)throw new Error("Could not verify the returned property.");
+      result.expires=Date.now()+29*60*1000;
       result.parent=nuiteeParent(rec,result.details,geography);
       const changes=nuiteeChanges(draft,result),candidates=nuiteeRooms(d,result);
       const next=new Set(changes.filter(r=>r.empty).map(r=>r.path));
@@ -5483,56 +5545,66 @@ function NuiteePropertyImport({draft,makeId,apply,geography}){
         if((draft.media||[]).some(m=>m.payload?.nuiteePhotoKey===p.key&&roomMediaLink(m)===link))continue;
         next.add("photo:"+i);count++;
       }
-      setPreview(result);setSelected(next);
+      setPreview(result);setScope("all");setSelected(next);
     }catch(error){setMessage(error.message||"Hotel lookup failed.");}
     finally{lock.current=false;setBusy("");}
   }
-  async function run(){
-    if(lock.current||photoCount>photoLimit)return;
+  async function run(retry=false){
+    if(lock.current||!retry&&(!preview||photoCount>photoLimit))return;
     lock.current=true;stop.current=false;setBusy("Preparing hotel…");setMessage("");
     try{
-      const {next,links,changes}=nuiteeDraft(draft,preview,selected,makeId);
-      const assets=new Map(),failed=[];
-      let added=0,done=0;
-      // Transfer in bounded pairs. Apply finished assets in supplier order.
-      for(let i=0;i<chosen.length&&!stop.current;i+=2){
-        const pair=chosen.slice(i,i+2);
-        setBusy("Copying photos · "+done+" of "+chosen.length);
-        const reads=pair.map(p=>{
-          if(!assets.has(p.key))assets.set(p.key,request("INVENTORY_V9_NUITEE_PHOTO",{ticket:p.ticket})
-            .then(r=>{if(r?.key!==p.key||!r.asset?.publicUrl)throw new Error("Image could not be verified.");return r.asset;}));
-          return assets.get(p.key);
-        });
-        const results=await Promise.allSettled(reads);
-        results.forEach((r,j)=>{
-          const p=pair[j];done++;
-          if(r.status==="rejected"){failed.push((p.caption||"Photo "+done)+" · "+(r.reason?.message||"Copy failed."));return;}
-          if(addNuiteePhoto(next,p,links,r.value))added++;
-        });
+      if(retry){
+        const {photos,links}=hotelPhotoRetry(draft,report);
+        const next=clone(draft);
+        const batch=await copyHotelPhotos(next,links,photos,stop,setBusy);
+        if(batch.added)apply(next,[]);
+        setReport({...report,...batch,added:report.added+batch.added});
+      }else{
+        const {next,links,changes}=nuiteeDraft(draft,preview,selected,makeId);
+        const batch=await copyHotelPhotos(next,links,chosen,stop,setBusy);
+        const matched=preview.parent&&selected.has("localParent");
+        const result=matched?withCanonicalParent(next,preview.parent.id,geography):next;
+        apply(result,changes);
+        setReport({changes:changes.length,rooms:links.size,...batch,hotelId:preview.hotelId,links,
+          expires:preview.expires,revision:draft.bundleRevision});
       }
-      if(done<chosen.length)failed.push((chosen.length-done)+" photos skipped after stopping.");
-      setReport({changes:changes.length,rooms:links.size,added,failed});
-      const matched=preview.parent&&selected.has("localParent");
-      apply(matched?withCanonicalParent(next,preview.parent.id,geography):next,changes);
       lock.current=false;close();
     }catch(error){setMessage(error.message||"Unable to prepare this property.");}
     finally{lock.current=false;setBusy("");}
   }
   const idHint=(d.channels||[]).find(ch=>ch.provider==="NUITEE"&&ch.active!==false)?.propId;
+  const similar=preview?directory.filter(row=>row.record.id!==rec.id&&row.nameKey===hotelSearchKey(preview.name)):[];
+  const view=scope==="hotel"||available.some(p=>p.room&&"room:"+p.room===scope)?scope:"all";
+  const visiblePhotos=available.filter(photo=>view==="all"||(view==="hotel"?!photo.room:"room:"+photo.room===view));
+  const replacementCount=fields.filter(f=>!f.empty&&selected.has(f.path)).length;
+  function retryPhotos(){
+    setMessage("");setRetryOnly(true);setOpen(true);dialog.current.showModal();
+  }
   return html`<section className="nt-import">
-    <div className="paneltitle"><span>Nuitée ${idHint?"· "+idHint:""}</span>
+    <div className="paneltitle"><span>${idHint?"Nuitée · "+idHint:rec.id?"Link this hotel":"Start with a supplier ID"}</span>
       <button type="button" className="btn small primary" disabled=${rec.status==="ARCHIVED"} onClick=${show}>${idHint?"Refresh from Nuitée":"Import from Nuitée"}</button></div>
     ${report?html`<div role="status" className=${report.failed.length?"notice warn":"notice"}>
-      Draft updated. Fields · ${report.changes} / Rooms linked · ${report.rooms} / Photos added · ${report.added}.
-      Review the location, rooms and collection before saving. ${report.failed.length?html`<details open><summary>Photos needing review</summary>
-        ${report.failed.map((s,i)=>html`<p key=${i}>${s}</p>`)}Refresh to retry missing photos.</details>`:null}</div>`:null}
+      ${report.revision===draft.bundleRevision?"Draft updated":"Last import"} · ${report.changes} fields · ${report.rooms} ${report.rooms===1?"room":"rooms"} linked · ${report.added} ${report.added===1?"photo":"photos"} added
+      ${report.failed.length?html`<details open><summary>Photos needing review</summary>
+        ${report.failed.map((s,i)=>html`<p key=${i}>${s}</p>`)}
+        ${Date.now()<report.expires?html`<button type="button" className="btn" onClick=${retryPhotos}>Retry missing photos</button>`:html`<p>Photo links expired. Refresh the hotel to select any missing images.</p>`}
+      </details>`:null}
+      <button className="btn small" type="button" onClick=${()=>setReport(null)}>Dismiss</button>
+    </div>`:null}
+
     <dialog ref=${dialog} className="nt-modal" aria-labelledby="nt-title" onCancel=${e=>{e.preventDefault();close();}}>
       ${open?html`<div className="nt-layout">
         <div className="nt-head"><h2 id="nt-title">Import from Nuitée</h2>
           <button type="button" className="btn small" disabled=${!!busy} onClick=${close}>Close</button></div>
         <div className="nt-scroll">
-        ${!preview?html`<form onSubmit=${event=>{event.preventDefault();load();}}>
-          <label>Nuitée hotel ID<input className="input" autoFocus required value=${id} disabled=${!!busy} placeholder="lp…" onChange=${e=>setId(e.target.value)}/></label>
+        ${retryOnly?html`<div>
+          <p>Retry ${report.pending.length} missing ${report.pending.length===1?"photo":"photos"} for ${report.hotelId} using the current links. This skips the hotel search and keeps your edits.</p>
+          <p>Retry copies approved photos into the public Asset Library.</p>
+          <button type="button" className="btn primary" disabled=${!!busy||Date.now()>=report.expires} onClick=${()=>run(true)}>Copy missing photos</button>
+          ${Date.now()>=report.expires?html`<p role="alert">Links expired. Refresh the property to select photos again.</p>`:null}
+          ${busy?html`<button className="btn" onClick=${()=>{stop.current=true}}>Stop after current photos</button>`:null}
+        </div>`:!preview?html`<form onSubmit=${event=>{event.preventDefault();load();}}>
+          <label>Nuitée hotel ID<input className="input" autoFocus required autoCapitalize="none" autoCorrect="off" spellCheck=${false} value=${id} disabled=${!!busy} placeholder="lp…" onChange=${e=>setId(e.target.value)}/></label>
           <p>Use the exact hotel ID from Nuitée. Checking details uses one search from your monthly allowance.</p>
           <button type="submit" className="btn primary" disabled=${!!busy||!id.trim()}>Load hotel</button>
         </form>`:html`<div>
@@ -5543,7 +5615,11 @@ function NuiteePropertyImport({draft,makeId,apply,geography}){
               <small>Rooms · ${rooms.length}  /  Photos · ${preview.photos.length}</small></div>
           </div>
           ${rec.name?html`<p>Linking to <b>${rec.name}</b> ${rec.code}. Confirm the same property and street address before continuing.</p>`:null}
+          ${similar.length?html`<p className="notice warn">Same name in SKANDI · ${similar.slice(0,4).map(row=>[row.record.code,row.location].filter(Boolean).join(", ")).join(" / ")}. Check the location before creating another hotel.</p>`:null}
           <p>Empty fields are selected. Select an existing value to replace it. Your collection, translations and sales rules stay unchanged.</p>
+          ${replacementCount?html`<p className="notice warn">Replacing ${replacementCount} existing values. <button type="button" className="btn small" disabled=${!!busy} onClick=${()=>setSelected(old=>{
+            const next=new Set(old);for(const f of fields)if(!f.empty)next.delete(f.path);return next;
+          })}>Keep my values</button></p>`:null}
           <details><summary>Hotel details · ${fields.filter(f=>selected.has(f.path)).length} selected</summary>
             ${fields.length?fields.map(f=>html`<label className="nt-choice" key=${f.path}>
               <input type="checkbox" checked=${selected.has(f.path)} disabled=${!!busy} onChange=${e=>toggle(f.path,e.target.checked)}/>
@@ -5559,9 +5635,15 @@ function NuiteePropertyImport({draft,makeId,apply,geography}){
           </details>
           <details open><summary>Photos · ${photoCount} of ${available.length} new</summary>
             <p>Selected images are copied to the public Asset Library immediately on import. Only use images approved for SKANDI. Batch limit · ${photoLimit} photos.</p>
-            <div className="toolbar"><button type="button" className="btn small" onClick=${()=>pickPhotos(true)} disabled=${!!busy}>Select up to ${photoLimit}</button>
-            <button type="button" className="btn small" onClick=${()=>pickPhotos(false)} disabled=${!!busy}>Clear photos</button></div>
-            <div className="nt-gallery">${available.map(p=>html`<label key=${p.path}><${NuiteePhotoPreview} photo=${p} alt=${preview.name}/>
+            <label>View photos<select className="select" value=${view} onChange=${e=>setScope(e.target.value)}>
+              <option value="all">All photos</option><option value="hotel">Hotel only</option>
+              ${rooms.filter(r=>available.some(p=>p.room===r.id)).map(r=>html`<option key=${r.id} value=${"room:"+r.id}>${r.fields.name}</option>`)}
+            </select></label>
+            ${view!=="all"?html`<p role="status">Showing ${visiblePhotos.length} of ${available.length}. Photo presets and import apply to all selected rooms and the hotel.</p>`:null}
+            <div className="toolbar"><button type="button" className="btn small" onClick=${()=>pickPhotos("covers")} disabled=${!!busy}>One per hotel and room</button>
+            <button type="button" className="btn small" onClick=${()=>pickPhotos("all")} disabled=${!!busy}>Select up to ${photoLimit}</button>
+            <button type="button" className="btn small" onClick=${()=>pickPhotos("none")} disabled=${!!busy}>Clear photos</button></div>
+            <div className="nt-gallery">${visiblePhotos.map(p=>html`<label key=${p.path}><${NuiteePhotoPreview} photo=${p} alt=${preview.name}/>
               <input type="checkbox" checked=${selected.has(p.path)} disabled=${!!busy} onChange=${e=>toggle(p.path,e.target.checked)}/>
               ${p.room?rooms.find(r=>r.id===p.room)?.fields.name:p.caption||"Hotel"}</label>`)}</div>
           </details>
@@ -5575,7 +5657,7 @@ function NuiteePropertyImport({draft,makeId,apply,geography}){
           ${preview?html`<div className="toolbar">
             ${busy?html`<button className="btn" type="button" onClick=${()=>{stop.current=true}}>Stop after current photos</button>`:
               html`<button className="btn" type="button" onClick=${()=>{setPreview(null);setMessage("")}}>Change ID</button>
-                <button type="button" className="btn primary" disabled=${photoCount>photoLimit} onClick=${run}>${photoCount>photoLimit?"Select fewer photos":"Import into editor"}</button>`}
+                <button type="button" className="btn primary" disabled=${photoCount>photoLimit} onClick=${()=>run(false)}>${photoCount>photoLimit?"Select fewer photos":"Import into editor"}</button>`}
           </div>`:null}
         </div>
       </div>`:null}
@@ -5584,7 +5666,171 @@ function NuiteePropertyImport({draft,makeId,apply,geography}){
 }
 
 
-function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,initialField,openRelated,draftStore}){
+// Keep action targets compatible with the sections returned by the staff review queues.
+const hotelSections=[
+  ["MASTER","Stay & location"],["GUEST","Guest experience"],["ROOMS","Rooms & rates"],
+  ["CHANNELS","Distribution"],["CMS","Content"],["MEDIA","Photos"],["PREVIEW","Preview"],["AUDIT","Review"]
+];
+function hotelSection(section,path=""){
+  if(path==="media"||path.startsWith("media.")||section==="media")return "MEDIA";
+  if(["commercial.hotelRatePlans","details.mappings","details.rooms","details.sellingRooms"].includes(path))return "ROOMS";
+  if(["details.facilities","details.guestRating","details.guestRatingScale","details.officialStarRating","details.boardOptions","details.facts"].includes(path))return "GUEST";
+  if(["details.channels","details.hotelInventoryMode","commercial.hotelAllotmentContractReference"].includes(path))return "CHANNELS";
+  if(path==="publication.owner")return "AUDIT";
+  if(path.startsWith("catalog.")||["name","code","parentEntityId","details.address","details.checkinTime","details.checkoutTime"].includes(path))return "MASTER";
+  return hotelSections.some(([id])=>id===section)?section:"MASTER";
+}
+function hotelFieldGaps(record,requirements){
+  return requirements.filter(group=>!group.some(path=>{
+    let value=getPath(record,path);
+    if(path==="details.address"&&value&&typeof value==="object")value=[value.line1,value.lineOne,value.addressLine1,value.street].find(v=>typeof v==="string"&&v.trim());
+    return typeof value==="string"?!!value.trim():Number.isFinite(value);
+  })).map(group=>group[0]);
+}
+function hotelChecks({draft,requirements,directory,geography,review}){
+  const r=draft.record,d=r.details||{},rows=draft.localizedContent||[],cat=draft.catalog||{};
+  const labels={name:"Hotel name",code:"System code",parentEntityId:"Choose a destination or area","details.address":"Street address","details.checkinTime":"Check-in time","details.checkoutTime":"Check-out time"};
+  const checks=hotelFieldGaps(r,requirements).map(path=>({section:"MASTER",path,label:labels[path]||prettyKey(path),kind:"Required"}));
+  const add=(section,path,label,kind="Review",language="")=>checks.push({section,path,label,kind,language});
+  const other=directory.filter(item=>item.record.id!==r.id);
+  if(r.code&&other.some(item=>text(item.record.code).trim().toUpperCase()===text(r.code).trim().toUpperCase()))
+    add("MASTER","code","Another record uses this code");
+  if(r.parentEntityId){
+    const parent=geography.find(row=>row.id===r.parentEntityId);
+    if(!parent||parent.active===false||parent.status==="ARCHIVED")add("MASTER","parentEntityId","Review the saved destination");
+    const match=other.find(item=>r.name&&item.nameKey===hotelSearchKey(r.name)&&item.record.parentEntityId===r.parentEntityId);
+    if(match)add("MASTER","name","Same name and destination as "+match.record.code+". Check for a duplicate.");
+  }
+  if(cat.catalogType==="SKANDI_COLLECTION"){
+    if(!["SELECT","SIGNATURE","EXCELSIOR"].includes(cat.partnerTier))add("MASTER","catalog.partnerTier","Choose a collection tier");
+    if(cat.validFrom&&cat.validTo&&cat.validFrom>cat.validTo)add("MASTER","catalog.validTo","Check the collection dates","Before saving");
+  }
+  for(const language of Object.keys(review).filter(code=>review[code]))add("CMS","localized","Confirm the "+language+" translation","Before saving",language);
+  const english=rows.find(row=>text(row.language).toUpperCase()==="EN");
+  if(!english||!text(normalizeLocalized(english).fullDescription).trim())add("CMS","localized","Write the English description","Content","EN");
+  const photos=(draft.media||[]).map(normalizeMedia).filter(m=>roomPhotoCandidate(m)&&!roomMediaLink(m));
+  for(const [role,label] of [["HERO","hero image"],["CARD","hotel card image"]]){
+    if(!photos.some(m=>m.role===role))add("MEDIA","media","Choose a "+label,"Photos");
+  }
+  if(!d.rooms?.length)add("ROOMS","details.rooms","Add or import rooms","Rooms");
+  else{
+    const missing=d.rooms.filter(room=>!Number.isSafeInteger(Number(room.maxGuests))||Number(room.maxGuests)<1).length;
+    if(missing)add("ROOMS","details.rooms","Confirm maximum guests for "+missing+(missing===1?" room":" rooms"),"Rooms");
+  }
+  if(!d.hotelInventoryMode)add("CHANNELS","details.hotelInventoryMode","Choose who controls availability","Distribution");
+  if(d.hotelInventoryMode==="PROVIDER"&&!d.channels?.some(c=>c.active!==false&&text(c.propId).trim()))
+    add("CHANNELS","details.channels","Link a supplier property","Distribution");
+  return checks;
+}
+function HotelChecklist({checks,onLocate,requirements}){
+  const [expanded,setExpanded]=useState(false);
+  const missing=checks.filter(c=>c.kind==="Required").length;
+  const primary=checks.find(c=>c.kind==="Before saving")||checks[0];
+  return html`<div className="hd-checks">
+    <div className="hd-progress">
+      <button type="button" className="hd-summary" aria-expanded=${expanded} onClick=${()=>setExpanded(v=>!v)}>
+        ${requirements.length?html`<progress max=${requirements.length} value=${requirements.length-missing} aria-label="Required fields filled"></progress>`:null}
+        ${requirements.length?(requirements.length-missing)+" / "+requirements.length+" required":"Setup"} · ${checks.length} to review ${expanded?"▴":"▾"}
+      </button>
+      ${primary?html`<button className="hd-next" type="button" onClick=${()=>{setExpanded(false);onLocate(primary)}}>Next · ${primary.label} →</button>`:html`<small>Run Validate to check publication.</small>`}
+    </div>
+    ${expanded?html`<div className="hd-tasks">
+      <p>Required fields come from Inventory Control. Content and room suggestions are optional. Run Validate before publishing.</p>
+      ${checks.map(c=>html`<button type="button" key=${c.label} onClick=${()=>{setExpanded(false);onLocate(c)}}><span>${c.kind}</span>${c.label} →</button>`)}
+    </div>`:null}
+  </div>`;
+}
+
+function hotelRoomIndex(rooms,sells,media){
+  return rooms.map((room,index)=>{
+    const photos=roomMediaRows(media,room,sells);
+    const configurations=sells.filter(s=>physicalRoomFor(rooms,s.physId)===room);
+    const occupancy=Number.isSafeInteger(Number(room.maxGuests))&&Number(room.maxGuests)>0;
+    return {index,room,photos:photos.length,configurations:configurations.length,occupancy,
+      search:hotelSearchKey([room.name,room.code,room.nuiteeRoomId,room.bedType,...configurations.map(c=>c.name)].join(" "))};
+  });
+}
+function HotelRoomFinder({rooms,sells,media,index,select}){
+  const [query,setQuery]=useState(""),[filter,setFilter]=useState("");
+  const rows=useMemo(()=>hotelRoomIndex(rooms,sells,media),[rooms,sells,media]);
+  const term=hotelSearchKey(query);
+  const visible=rows.filter(r=>r.search.includes(term)&&(!filter||(filter==="occupancy"?!r.occupancy:!r[filter])));
+  return html`<div className="hd-room">
+    <div className="hd-room-tools">
+      <input className="input" type="search" aria-label="Find a room" placeholder="Room, code, bed or Nuitée room ID" value=${query} onInput=${e=>setQuery(e.target.value)}/>
+      <select className="select" aria-label="Room review" value=${filter} onChange=${e=>setFilter(e.target.value)}>
+        <option value="">All rooms</option><option value="occupancy">Capacity missing</option><option value="photos">Missing photos</option><option value="configurations">No selling configuration</option>
+      </select>
+    </div>
+    <div className="hd-room-list">
+      ${visible.map(r=>html`<button type="button" key=${r.index} aria-pressed=${r.index===index} onClick=${()=>select(r.index)}>
+        <b>${r.room.name||"New room"}</b><span>${r.room.code||"No code"}</span><span>${r.occupancy?"Max "+r.room.maxGuests:"Check capacity"}</span>
+        <span>${r.photos} ${r.photos===1?"photo":"photos"}</span><span>${r.configurations} ${r.configurations===1?"selling option":"selling options"}</span>
+      </button>`)}
+    </div>
+    ${!visible.length?html`<p>No matches. The room being edited stays selected.</p>`:null}
+  </div>`;
+}
+
+// Swap placement roles only. Keep room links, storage identity and editorial metadata on their original assets.
+function hotelDisplayPhoto(row){
+  return roomPhotoCandidate(row)&&!roomMediaLink(row)&&!row.language&&isManualMedia(row)&&["GALLERY","CARD","HERO"].includes(row.role);
+}
+function hotelPhotoSwap(rows,index,role){
+  const formatted=rows.map(normalizeMedia),source=formatted[index];
+  if(!source||!hotelDisplayPhoto(source)||!["HERO","CARD"].includes(role)||role===source.role)return rows;
+  const matches=formatted.filter(m=>!m.language&&m.active!==false&&m.role===role);
+  if(matches.length>1||matches.some(row=>!hotelDisplayPhoto(row)))return rows;
+  const occupant=matches[0];
+  const target=occupant?source.role:"GALLERY";
+  if(occupant&&formatted.some((item,i)=>i!==index&&item.active!==false&&item.role===target&&
+    (target!=="GALLERY"||item.url===occupant.url||item.assetId&&item.assetId===occupant.assetId)))return rows;
+  return rows.map((row,i)=>{
+    const next=i===index?role:formatted[i]===occupant?target:"";
+    return next?{...row,role:next,...(row.payload?.role?{payload:{...row.payload,role:next}}:{})}:row;
+  });
+}
+function HotelPhotoBoard({media,setDraft,setToast}){
+  const items=media.map((row,index)=>({row,index})).filter(({row})=>hotelDisplayPhoto(row));
+  if(!items.length)return null;
+  function place(index,role){
+    const rows=hotelPhotoSwap(media,index,role);
+    if(rows===media){setToast("Review conflicting placements in the media editor before moving this photo.",true);return}
+    setDraft(old=>({...old,media:old.media.map((row,i)=>rows[i]===media[i]?row:rows[i])}));
+  }
+  return html`<section className="hd-photos">
+    <h2>Hotel photography</h2>
+    <p>Choose a hero for the hotel page and a card for search results. The previous image moves into the selected photo’s place. Manage room images under Rooms & rates.</p>
+    <div className="hd-photo-grid">${items.map(({row,index})=>html`<figure key=${index}>
+      <${NuiteePhotoPreview} key=${row.url} photo=${row} alt=${row.altText||"Hotel photo"}/>
+      <figcaption>${prettyKey(row.role)} · ${row.caption||row.altText||"Image "+(index+1)}</figcaption>
+      <div>${["HERO","CARD"].map(role=>html`<button type="button" key=${role} className="btn small"
+        disabled=${row.role===role} onClick=${()=>place(index,role)}>${row.role===role?"Current":"Set"} ${role.toLowerCase()}</button>`)}</div>
+    </figure>`)}</div>
+  </section>`;
+}
+
+
+// The asset service identifies a use by its asset, record, role and field.
+async function registerHotelMedia(saved){
+  const unique=new Map();
+  for(const row of saved.media||[]){
+    const assetId=row.payload?.assetId||row.assetId,usageRole=row.role||"MEDIA";
+    if(assetId)unique.set(JSON.stringify([assetId,usageRole]),{assetId,usageRole});
+  }
+  const uses=Array.from(unique.values());
+  let failed=0;
+  for(let i=0;i<uses.length;i+=2){
+    const pair=uses.slice(i,i+2);
+    const results=await Promise.allSettled(pair.map(async use=>request("INVENTORY_ASSET_REGISTER_USAGE",{
+      ...use,system:"Inventory Control",recordType:"HOTEL",recordId:saved.record.id,fieldName:"inventory_media_assets"
+    })));
+    failed+=results.filter(r=>r.status==="rejected"||r.value?.ok===false).length;
+  }
+  return failed;
+}
+
+function PDPropertyWorkspace({bundle,boot,directory=[],startImport=false,importHint="",leaveGuard,onClose,onSaved,setBusy,setToast,initialSection,initialField,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>{
     const next=hydrateHierarchy(bundle,boot.records);
     if(Array.isArray(next.record.details?.sellingRooms)){
@@ -5597,14 +5843,37 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const savedDraft=useRef(clone(draft));
   const [validation,setValidation]=useState(null);
   const [fieldFocus,setFieldFocus]=useState(initialField||"");
-  const focusInput=useInventoryReviewFocus(fieldFocus);
-  const point=path=>path&&fieldFocus===path?{ref:focusInput,tabIndex:-1}:{};
+  const [jump,setJump]=useState(0);
+  const [selectedRoom,setSelectedRoom]=useState(0);
+  const [tab,changeTab]=useState(()=>hotelSection(initialSection,initialField||""));
+  const workspace=useRef(null),body=useRef(null);
+  const point=path=>({"data-hotel-field":path});
+  function setTab(id){setFieldFocus("");changeTab(id)}
   function locate(issue){
-    setFieldFocus(issue.fieldPath);
-    setTab(["commercial.hotelRatePlans","details.mappings"].includes(issue.fieldPath)?"ROOMS":issue.section);
+    const path=issue.path||issue.fieldPath||"";
+    if(issue.language)setLang(issue.language);
+    changeTab(hotelSection(issue.section,path));setFieldFocus(path);setJump(n=>n+1);
   }
+  useEffect(()=>{
+    const frame=requestAnimationFrame(()=>{
+      const root=body.current;
+      if(!root)return;
+      root.scrollTop=0;
+      const main=workspace.current?.closest(".main");
+      if(main)main.scrollTop=Math.max(0,main.scrollTop+workspace.current.getBoundingClientRect().top-main.getBoundingClientRect().top-10);
+      if(!fieldFocus)return;
+      const block=Array.from(root.querySelectorAll("[data-hotel-field]")).find(el=>el.dataset.hotelField===fieldFocus);
+      if(!block)return;
+      const target=fieldFocus==="parentEntityId"?[...block.querySelectorAll("select:not(:disabled)")].at(-1):
+        block.querySelector("input:not(:disabled),textarea:not(:disabled),select:not(:disabled)");
+      block.classList.add("hd-jump");
+      target?.focus({preventScroll:true});
+      (target||block).scrollIntoView({block:"center",inline:"nearest"});
+    });
+    return ()=>{cancelAnimationFrame(frame);body.current?.querySelector(".hd-jump")?.classList.remove("hd-jump")};
+  },[tab,fieldFocus,jump]);
+  useEffect(()=>{setValidation(null)},[draft]);
 
-  const [tab,setTab]=useState(initialField==="commercial.hotelRatePlans"||initialField==="details.mappings"?"ROOMS":initialSection||"MASTER");
   const [lang,setLang]=useState("EN");
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
@@ -5723,7 +5992,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   }
   async function save(mode="save"){
     if(mode==="unpublish"&&dirty){setToast("Save or discard current edits before unpublishing.",true);return}
-    if(Object.values(translationReview).some(Boolean)){setToast("Review and confirm generated translations before saving the property.",true);return;}
+    const pendingLanguage=Object.keys(translationReview).find(language=>translationReview[language]);
+    if(pendingLanguage){locate({section:"CMS",path:"localized",language:pendingLanguage});setToast("Review and confirm generated translations before saving the property.",true);return;}
     try{
       if(mode!=="unpublish")validateEditorChanges(draft,savedDraft.current);
       setBusy(mode==="validate"||mode==="publish"?"Validating property…":"Saving property…");
@@ -5740,7 +6010,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       if(mode==="validate"||mode==="publish"){
         const check=await request("INVENTORY_V9_VALIDATE_BUNDLE",{bundle:payload});
         setValidation(check);
-        if(check?.valid!==true){setTab("AUDIT");return;}
+        locate({section:check?.valid===true?tab:"AUDIT"});
+        if(check?.valid!==true)return;
         if(mode==="validate"||!confirm("Publication validation passed. Publish this property? Booking availability and catalog search remain separate."))return;
       }
       if(mode==="unpublish"&&!await confirmInventoryImpact(savedRecord.current,"Unpublish"))return;
@@ -5749,8 +6020,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       if(response?.ok!==true||!response?.bundle?.record?.id)throw new Error("The property could not be saved.");
       const saved=response.bundle;
       recovery.saved();savedDraft.current=clone(saved);savedMedia.current=JSON.stringify(saved.media);
-      savedRecord.current=clone(saved.record);let assetUsageFailed=false;
-      for(const m of saved.media||[]){const id=m?.payload?.assetId||m?.assetId;if(id)try{await request("INVENTORY_ASSET_REGISTER_USAGE",{assetId:id,system:"Inventory Control",recordType:"HOTEL",recordId:saved.record.id,usageRole:m.role||"MEDIA",fieldName:"inventory_media_assets"})}catch(err){assetUsageFailed=true}}
+      savedRecord.current=clone(saved.record);
+      const assetUsageFailed=await registerHotelMedia(saved);
       setDraft(clone(saved));
       setValidation(null);
       const warnings=[...(response.warnings||[]),...(assetUsageFailed?["Asset usage registration failed."]:[])];setToast(warnings.length?"Property saved. "+warnings.join(" "):"Property saved.",warnings.length>0);
@@ -5771,17 +6042,16 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const knownFacility=value=>facilityGroups.some(group=>group.items.some(name=>facilityKey(name)===facilityKey(value)));
   const published=rec.status==="PUBLISHED";
   const locName=(id)=>((boot.records||[]).find(x=>x.id===id)?.name)||"";
-  const renderNuitee=()=>boot.nuiteePropertyImport===true?html`<${NuiteePropertyImport} draft=${draft} makeId=${newId} geography=${geography}
+  const renderNuitee=()=>boot.nuiteePropertyImport===true?html`<${NuiteePropertyImport} startImport=${startImport} importHint=${importHint} directory=${directory} draft=${draft} makeId=${newId} geography=${geography}
     apply=${(next,changes)=>{
       setDraft(next);setValidation(null);
       if(changes.some(c=>c.path.startsWith("en.")))setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));
     }}/>`:null;
   const renderMaster=()=>html`<div className="card panel">
-    ${renderNuitee()}
     <${PDSection} title="Property details" first=${true}>
       <div className="formgrid three">
-        <div><${PDField} label="System Code" value=${rec.code} onChange=${v=>update("code",v)} help="Unique property code"/></div>
-        <div><${PDField} label="Hotel name" value=${rec.name} onChange=${v=>update("name",v)}/></div>
+        <div ...${point("code")}><${PDField} label="System Code" value=${rec.code} onChange=${v=>update("code",v)} help="Unique property code"/></div>
+        <div ...${point("name")}><${PDField} label="Hotel name" value=${rec.name} onChange=${v=>update("name",v)}/></div>
         <${PDField} label="Brand" value=${brand?.name||d.brand||""} disabled=${true} help="Select the hotel chain under Related inventory."/>
         <${PDField} label="Property Type" type="select" options=${ENUM.propertyType} value=${d.propertyType||""} onChange=${v=>setDetails("propertyType",v)}/>
         <div ...${point("catalog.partnerTier")}><${PDField} label="Catalog collection tier" help="Optional SKANDI Collection placement." type="select" options=${[{value:"",label:"None"},...["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()})),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${catalog.catalogType==="SKANDI_COLLECTION"?hotelTierForDisplay("",catalog.partnerTier):""} onChange=${v=>setCatalog("partnerTier",v)}/></div>
@@ -5792,12 +6062,16 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       </div>
     </${PDSection}>
     ${hotelTierForDisplay(d.skandiTier,"")&&(!catalog.partnerTier||catalog.catalogType!=="SKANDI_COLLECTION"||hotelTierForDisplay(d.skandiTier,"")!==catalog.partnerTier)?html`<div className="notice warn">Earlier property tier: ${prettyKey(hotelTierForDisplay(d.skandiTier,""))}. Confirm the catalog placement. <button className="btn small" onClick=${()=>setCatalog("partnerTier",hotelTierForDisplay(d.skandiTier,""))}>Use earlier tier</button><button className="btn small" onClick=${()=>setCatalog("partnerTier",catalog.catalogType==="SKANDI_COLLECTION"?catalog.partnerTier||"":"")}>Keep current placement</button></div>`:null}
-    ${catalog.catalogType==="SKANDI_COLLECTION"?html`<${PDSection} title="Catalog placement"><div className="formgrid three"><${MarketSelector} value=${catalog.marketCodes} onChange=${v=>setCatalog("marketCodes",v)}/><${Field} label="Catalog valid from" type="date" value=${catalog.validFrom||""} onChange=${v=>setCatalog("validFrom",v)}/><${Field} label="Catalog valid to" type="date" value=${catalog.validTo||""} onChange=${v=>setCatalog("validTo",v)}/><${Toggle} label="Searchable" value=${catalog.searchable===true} onChange=${v=>setCatalog("searchable",v)}/><${Toggle} label="Featured" value=${catalog.featured===true} onChange=${v=>setCatalog("featured",v)}/><${Toggle} label="Homepage Featured" value=${catalog.homepageFeatured===true} onChange=${v=>setCatalog("homepageFeatured",v)}/><small className="full">Search priority is calculated by the existing catalog ranking engine.</small></div></${PDSection}>`:null}
-    <${PDSection} title="Geography & Routing">
+    ${catalog.catalogType==="SKANDI_COLLECTION"?html`<${PDSection} title="Catalog placement"><div className="formgrid three"><${MarketSelector} value=${catalog.marketCodes} onChange=${v=>setCatalog("marketCodes",v)}/><${Field} label="Catalog valid from" type="date" value=${catalog.validFrom||""} onChange=${v=>setCatalog("validFrom",v)}/><div ...${point("catalog.validTo")}><${Field} label="Catalog valid to" type="date" value=${catalog.validTo||""} onChange=${v=>setCatalog("validTo",v)}/></div><${Toggle} label="Searchable" value=${catalog.searchable===true} onChange=${v=>setCatalog("searchable",v)}/><${Toggle} label="Featured" value=${catalog.featured===true} onChange=${v=>setCatalog("featured",v)}/><${Toggle} label="Homepage Featured" value=${catalog.homepageFeatured===true} onChange=${v=>setCatalog("homepageFeatured",v)}/><small className="full">Search priority is calculated by the existing catalog ranking engine.</small></div></${PDSection}>`:null}
+    <${PDSection} title="Arrival & departure">
+      <div className="formgrid three"><div ...${point("details.checkinTime")}><${PDField} label="Check-in Time" type="time" value=${d.checkinTime||""} onChange=${v=>setDetails("checkinTime",v)}/></div><div ...${point("details.checkoutTime")}><${PDField} label="Check-out Time" type="time" value=${d.checkoutTime||""} onChange=${v=>setDetails("checkoutTime",v)}/></div><${PDField} label="Minimum check-in age" type="number" value=${d.minimumCheckinAge??""} onChange=${v=>setDetails("minimumCheckinAge",v)}/></div>
+    </${PDSection}>
+    <${PDSection} title="Location">
+      <div ...${point("parentEntityId")}><${GeographicParentPicker} record=${rec} records=${geography} legalParents=${GEOGRAPHY} onChange=${setGeoParent} help="Choose the closest area, city, region, state or country for this property."/></div>
       <div className="formgrid">
         <div>
 
-          <div className="formgrid" style=${{marginTop:"12px"}}><div><${PDField} label="Address" value=${addressText} onChange=${setAddress}/></div><${PDField} label="City" value=${city?.name||d.city||""} disabled=${Boolean(city)} onChange=${v=>setDetails("city",v)}/></div>
+          <div className="formgrid" style=${{marginTop:"12px"}}><div ...${point("details.address")}><${PDField} label="Address" value=${addressText} onChange=${setAddress}/></div><${PDField} label="City" value=${city?.name||d.city||""} disabled=${Boolean(city)} onChange=${v=>setDetails("city",v)}/></div>
           <div className="formgrid" style=${{marginTop:"12px"}}><${PDField} label="Postal Code" value=${d.postalCode||""} onChange=${v=>setDetails("postalCode",v)}/><${PDField} label="Country" value=${country?.name||d.countryName||d.country||""} disabled=${Boolean(country)} onChange=${v=>setDetails("countryName",v)}/></div>
           <div className="formgrid" style=${{marginTop:"12px"}}><${PDField} label="Nearest Airport" type="select" value=${d.nearestAirportId||""} options=${airportOptions} onChange=${v=>setDetails("nearestAirportId",v)}/><${PDField} label="Transfer Time (Min)" type="number" value=${d.transferTimeMinutes??""} onChange=${v=>setDetails("transferTimeMinutes",v)}/></div>
           <div className="pd-field-row" style=${{marginTop:"12px"}}><${PDField} label="Distance to Airport (km)" type="number" value=${distKm} onChange=${v=>setDetails("distanceToAirport",v)}/><span style=${{fontSize:"10px",flex:"0 0 auto"}}>⇄</span><${PDField} label="Distance (mi)" type="number" value=${miles} onChange=${v=>setDetails("distanceToAirport",v===""?null:Number(v)/0.621371)}/></div>
@@ -5806,13 +6080,13 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
         <div><div className="pd-field-row"><${PDField} label="Latitude" type="number" value=${d.latitude??""} onChange=${v=>setDetails("latitude",v)}/><${PDField} label="Longitude" type="number" value=${d.longitude??""} onChange=${v=>setDetails("longitude",v)}/></div><${PDPropertyMap} latitude=${d.latitude} longitude=${d.longitude} onCoordinates=${(latitude,longitude)=>setDraft(old=>{const next=clone(old);next.record.details={...(next.record.details||{}),latitude,longitude};return next})}/></div>
       </div>
     </${PDSection}>
+
     <${PDSection} title="Related inventory">
-      <div><${GeographicParentPicker} record=${rec} records=${geography} legalParents=${GEOGRAPHY} onChange=${setGeoParent} help="Choose the closest area, city, region, state or country for this property."/></div>
       <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-property edits may be recovered in this staff session if the saved bundle is unchanged. New properties are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/></${PDSection}>
-    <${PDSection} title="Inventory ownership"><div className="formgrid two"><${Field} label="Availability authority" type="select" options=${optionList([{value:"",label:"Not configured"},{value:"PROVIDER",label:"Provider-managed live availability"},{value:"CONTRACTED_ALLOTMENT",label:"Contracted room allotment (planning)"},{value:"REQUEST_ONLY",label:"Request only"}],d.hotelInventoryMode)} value=${d.hotelInventoryMode||""} onChange=${v=>setDetails("hotelInventoryMode",v)}/>${d.hotelInventoryMode==="CONTRACTED_ALLOTMENT"||rec.commercial?.hotelAllotmentContractReference?html`<${Field} label="Approved allotment contract reference" value=${rec.commercial?.hotelAllotmentContractReference||""} onChange=${v=>update("commercial.hotelAllotmentContractReference",v)} help="Link the approved supplier in Related inventory. Local stock is not supplier live availability."/>`:null}</div><small>Saving ownership settings does not release rooms for sale.</small></${PDSection}>
-    <${PDSection} title="SKANDI Transfer"><${TransferCoverageInspector} record=${rec} records=${boot.records||[]} openRelated=${openRelated}/></${PDSection}>
-    <${PDSection} title="Facilities & Ratings">
-      <div className="formgrid four"><div><${PDField} label="Star Rating" type="number" value=${d.officialStarRating??""} onChange=${v=>setDetails("officialStarRating",v)}/></div><${PDField} label="Editorial Rating" type="number" value=${d.skandiRating??""} onChange=${v=>setDetails("skandiRating",v)}/><div ...${point("details.guestRating")}><${PDField} label="Guest Rating" type="number" max=${Number(d.guestRatingScale)===5?5:10} value=${d.guestRating??""} onChange=${v=>setDetails("guestRating",v)}/>
+  </div>`;
+  const renderGuest=()=>html`<div className="card panel">
+    <${PDSection} title="Facilities & ratings" first=${true}>
+      <div className="formgrid four"><div ...${point("details.officialStarRating")}><${PDField} label="Star Rating" type="number" value=${d.officialStarRating??""} onChange=${v=>setDetails("officialStarRating",v)}/></div><${PDField} label="Editorial Rating" type="number" value=${d.skandiRating??""} onChange=${v=>setDetails("skandiRating",v)}/><div ...${point("details.guestRating")}><${PDField} label="Guest Rating" type="number" max=${Number(d.guestRatingScale)===5?5:10} value=${d.guestRating??""} onChange=${v=>setDetails("guestRating",v)}/>
         <${PDField} label="Guest rating scale" type="select" options=${[{value:"",label:"Unknown"},{value:"5",label:"Out of 5"},{value:"10",label:"Out of 10"}]} value=${text(d.guestRatingScale)} onChange=${v=>setDetails("guestRatingScale",numOrNull(v))}/></div><${PDField} label="Review Count" type="number" value=${d.reviewCount??""} onChange=${v=>setDetails("reviewCount",v)}/></div>
       <div className="notice" style=${{marginTop:"12px"}}>Enable facilities. Assign one HERO facility for primary display.</div>
       <div className="formgrid three">${facilityGroups.map(group=>html`<div><div className="sectiontitle">${group.name}</div>${group.items.map(name=>html`<label className="pd-check-row"><input type="checkbox" checked=${hasFacility(name)} onChange=${()=>{const active=hasFacility(name);setDetails("facilities",active?facilities.filter(x=>facilityKey(x)!==facilityKey(name)):[...facilities,name]);if(active&&facilityKey(d.heroFacility)===facilityKey(name))setDetails("heroFacility","")}}/><span>${name}</span>${hasFacility(name)?html`<button className=${`btn small ${facilityKey(d.heroFacility)===facilityKey(name)?"cyan":""}`} type="button" onClick=${e=>{e.preventDefault();setDetails("heroFacility",name)}}>HERO</button>`:null}</label>`)}</div>`)}</div>
@@ -5820,25 +6094,27 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       <${ListField} label="Other Facilities — one per line" value=${facilities.filter(x=>!knownFacility(x))} onChange=${v=>setDetails("facilities",[...facilities.filter(knownFacility),...v])}/>
     </${PDSection}>
     <${PDSection} title="Policies & Operational Facts">
-      <div className="formgrid three"><div><${PDField} label="Check-in Time" type="time" value=${d.checkinTime||""} onChange=${v=>setDetails("checkinTime",v)}/></div><div><${PDField} label="Check-out Time" type="time" value=${d.checkoutTime||""} onChange=${v=>setDetails("checkoutTime",v)}/></div><${PDField} label="Min Age" type="number" value=${d.minimumCheckinAge??""} onChange=${v=>setDetails("minimumCheckinAge",v)}/></div>
       <div className="formgrid three"><div><${BoardPlanSelector} value=${d.boardOptions} onChange=${v=>setDetails("boardOptions",v)}/></div><${PDField} label="Pets Allowed" type="select" options=${[{value:"",label:"Not specified"},{value:"true",label:"Yes"},{value:"false",label:"No"}]} value=${typeof d.petsAllowed==="boolean"?String(d.petsAllowed):""} onChange=${v=>setDetails("petsAllowed",v===""?null:v==="true")}/><${PDField} label="Smoking Policy" type="select" options=${ENUM.smokingPolicy} value=${d.smokingPolicy||""} onChange=${v=>setDetails("smokingPolicy",v)}/></div>
       <div className="smartgroup" style=${{marginTop:"12px"}}><div className="smarttitle"><span>Hotel Facts</span><button className="btn small" onClick=${()=>appendDetailRow("facts",{label:"",value:""})}>+ APPEND FACT</button></div>
         ${facts.length?html`<div className="smartlist">${facts.map((f,i)=>html`<div className="smartrow"><div className="formgrid"><${PDField} label="Label" value=${f.label||""} onChange=${v=>editDetailRow("facts",i,"label",v)}/><${PDField} label="Value" value=${f.value||""} onChange=${v=>editDetailRow("facts",i,"value",v)}/></div><button className="btn small danger" onClick=${()=>dropDetailRow("facts",i)}>DROP</button></div>`)}</div>`:html`<div className="empty">No operational facts assigned.</div>`}
       </div>
     </${PDSection}>
-    <${PDSection} title="Publishing & Visibility">
+    <${PDSection} title="SKANDI Transfer"><${TransferCoverageInspector} record=${rec} records=${boot.records||[]} openRelated=${openRelated}/></${PDSection}>
+  </div>`;
+  const renderVisibility=()=>html`
+    <${PDSection} first=${true} title="Publishing & visibility">
       <div className="formgrid three"><${Toggle} label="Active" value=${rec.active!==false} onChange=${v=>update("active",v)}/><${Field} label="Customer visibility" value=${rec.status==="PUBLISHED"&&rec.customerVisible===true?"Published":"Hidden"} disabled=${true}/><${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/></div>
     </${PDSection}>
-  </div>`;
-  const renderRooms=()=>html`<${HotelRoomWorkspace} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast} catalog=${catalog} update=${update} editDetailRow=${editDetailRow}
-    editPhysicalRoomCode=${editPhysicalRoomCode} appendDetailRow=${appendDetailRow} dropDetailRow=${dropDetailRow} makeId=${newId}/>`;
-  const renderChannels=()=>html`<div className="card panel ic-record-workspace" ...${point(fieldFocus)}>
-    ${renderNuitee()}
+  `;
+  const renderRooms=()=>html`<div ...${point("details.rooms")}><${HotelRoomWorkspace} selected=${selectedRoom} setSelected=${setSelectedRoom} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast} catalog=${catalog} update=${update} editDetailRow=${editDetailRow}
+    editPhysicalRoomCode=${editPhysicalRoomCode} appendDetailRow=${appendDetailRow} dropDetailRow=${dropDetailRow} makeId=${newId}/></div>`;
+  const renderChannels=()=>html`<div className="card panel ic-record-workspace">
+    <${PDSection} title="Inventory ownership" first=${true}><div ...${point("details.hotelInventoryMode")}><div className="formgrid two"><${Field} label="Availability authority" type="select" options=${optionList([{value:"",label:"Not configured"},{value:"PROVIDER",label:"Provider-managed live availability"},{value:"CONTRACTED_ALLOTMENT",label:"Contracted room allotment (planning)"},{value:"REQUEST_ONLY",label:"Request only"}],d.hotelInventoryMode)} value=${d.hotelInventoryMode||""} onChange=${v=>setDetails("hotelInventoryMode",v)}/>${d.hotelInventoryMode==="CONTRACTED_ALLOTMENT"||rec.commercial?.hotelAllotmentContractReference?html`<${Field} label="Approved allotment contract reference" value=${rec.commercial?.hotelAllotmentContractReference||""} onChange=${v=>update("commercial.hotelAllotmentContractReference",v)} help="Link the approved supplier in Related inventory. Local stock is not supplier live availability."/>`:null}</div><small>Saving ownership settings does not release rooms for sale.</small></div></${PDSection}>
     <${HotelDistributionInspector} record=${rec}/>
     ${rec.id&&openRelated?html`<button type="button" className="btn small" disabled=${dirty} onClick=${()=>openRelated({id:rec.id,type:"HOTEL",section:"dated"})}>Open dated room allotments</button>${dirty?html`<small>Save changes before opening dated allotments.</small>`:null}`:null}
     <${NuiteeUsage}/>
     ${boot.hotelSupplierAvailabilityReview===true?html`<${HotelSupplierAvailability} key=${savedDraft.current.bundleRevision||"new"} saved=${savedDraft.current}/>`:null}
-    <div className="paneltitle"><span>Property channels</span>
+    <div className="paneltitle" ...${point("details.channels")}><span>Property channels</span>
       <button className="btn primary small" type="button" onClick=${()=>appendDetailRow("channels",{id:newId(),provider:"AMADEUS",propId:hotelProviderPropertyId(d,"AMADEUS"),active:true})}>Add channel</button></div>
     ${channels.length?channels.map((channel,index)=>{
       const used=mappings.some(mapping=>mapping.channelId===channel.id)||(rec.commercial?.hotelRatePlans||[]).some(plan=>plan.channelId===channel.id);
@@ -5864,15 +6140,15 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       <${CommercialRuleDraftEditor} record=${rec} update=${update} records=${boot.records||[]}/>
     </details>
   </div>`;
-  const renderCms=()=>html`<div className="card panel">
+  const renderCms=()=>html`<div className="card panel" ...${point("localized")}>
     <div className="paneltitle">Multilingual Content</div><${TranslationCoverage} rows=${draft.localizedContent} languages=${languages} lang=${lang} onSelect=${setLang} onReview=${()=>{if(!confirm("Confirm that the populated translated fields were reviewed against the current English text?"))return;setDraft(old=>({...old,localizedContent:recordTranslationReview(old.localizedContent,lang)}));setTranslationReview(old=>({...old,[lang]:false}))}}/>
     <div className="pd-flex" style=${{justifyContent:"space-between",alignItems:"flex-end",marginBottom:"12px",gap:"10px",flexWrap:"wrap"}}>
       <div className="field w240"><label>Content Language</label><select className="select" value=${lang} onChange=${e=>setLang(e.target.value)}><option value="EN">EN · English source</option>${languages.filter(x=>x!=="EN").map(x=>html`<option value=${x}>${({SV:"Swedish",NO:"Norwegian",DA:"Danish",FI:"Finnish",DE:"German",FR:"French",ES:"Spanish",IT:"Italian",NL:"Dutch",PT:"Portuguese",EL:"Greek"})[x]||x} (${x})</option>`)}</select></div>
       <div className="toolbar"><button className="btn" onClick=${generateEnglishDraft}>Prepare English Draft</button>
         ${!englishEditable?html`<${InventoryTranslationActions} lang=${lang} busy=${translationBusy} generate=${translateFromEN}/>`:null}</div>
     </div>
-    <div className="split-screen">
-      <div style=${{background:"#F9FAFB",padding:"12px",border:"1px solid var(--line2)"}}>
+    <div className=${englishEditable?"hd-english":"split-screen"}>
+      ${!englishEditable?html`<div style=${{background:"#F9FAFB",padding:"12px",border:"1px solid var(--line2)"}}>
         <div className="sectiontitle" style=${{marginTop:0}}>English Source</div>
         <div className="pd-muted" style=${{marginBottom:"8px"}}>Select English above to edit this source.</div>
         <${PDField} label="Content Title" value=${en.title||""} disabled=${true}/>
@@ -5880,7 +6156,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
         <${PDField} label="Full Description" type="textarea" value=${en.fullDescription||""} disabled=${true}/>
         <${PDField} label="SEO Title" value=${en.seoTitle||""} disabled=${true}/>
         <${PDField} label="SEO Description" type="textarea" value=${en.seoDescription||""} disabled=${true}/>
-      </div>
+      </div>`:null}
       <div>
         <div className="sectiontitle" style=${{marginTop:0}}>${englishEditable?"Edit English Source":`Translation (${lang})`}</div>
         ${translationReview[lang]?html`<div className="notice warn"><div>Review the generated content, property names, and local details before saving.</div><button className="btn small" style=${{marginTop:"6px"}} onClick=${()=>{if(!confirm("Confirm that the populated translated fields were reviewed against the current English text?"))return;setDraft(old=>({...old,localizedContent:recordTranslationReview(old.localizedContent,lang)}));setTranslationReview(old=>({...old,[lang]:false}))}}>CONFIRM ${lang} CONTENT REVIEWED</button></div>`:null}
@@ -5898,6 +6174,9 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
         <div className="seo-preview" style=${{marginTop:"12px"}}><div className="seo-url">${rec.seo?.canonicalUrl||"The property URL appears after saving."}</div><div className="seo-title">${current.seoTitle||"Page Title"}</div><div className="seo-desc">${current.seoDescription||"Page description will appear here in search results."}</div></div>
       </div>
     </div>
+  </div>`;
+  const renderMedia=()=>html`<div className="card panel" ...${point("media")}>
+    <${HotelPhotoBoard} media=${media} setDraft=${setDraft} setToast=${setToast}/>
     <${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>
 
   </div>`;
@@ -5906,47 +6185,167 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     ${auditError?html`<div className="notice bad">${employeeErrorMessage(auditError)}</div>`:null}
     <div className="tablewrap"><table className="table"><thead><tr><th>Timestamp</th><th>Source / SK-ID</th><th>Action</th><th>Message</th></tr></thead><tbody>${auditRows.length?auditRows.map(x=>html`<tr><td>${String(x.timestamp||"").replace("T"," ").slice(0,19)}</td><td>${inventoryInputLabel(x)}</td><td>${employeeAuditAction(x.eventType)}</td><td>${employeeAuditMessage(x.message)}</td></tr>`):html`<tr><td colSpan="4"><div className="empty">${auditLoading?"Retrieving property history…":"No matching property audit events."}</div></td></tr>`}</tbody></table></div>
   </div>`;
-  return html`<div className="property-workspace" style=${{display:"flex",flexDirection:"column",height:"100%"}}>
-    <div className="top"><div><button type="button" className="btn small" onClick=${onClose}>Back to hotels</button><h1>[${rec.code||"NEW"}] ${rec.name||"New Property"}</h1><small>${prettyKey(status)}</small></div>
-    <${InventoryRecordActions} record=${savedRecord.current} revision=${draft.bundleRevision} dirty=${dirty} canReviewSales=${boot.inventorySalesReview===true}
-      onSave=${()=>save("save")} onValidate=${()=>save("validate")} onPublish=${()=>save("publish")} onUnpublish=${()=>save("unpublish")}
-      onArchive=${archiveProperty} onLocate=${locate} setBusy=${setBusy} setToast=${setToast} onSalesSaved=${()=>{onSaved?.();onClose()}}/></div>
-    <${InventoryDraftRecoveryNotice} recovery=${recovery}/>
-    <${InventoryAssignment} record=${rec} records=${boot.records||[]} profile=${boot.session?.profile||{}} update=${update} focus=${initialField==="publication.owner"}/>
-    <${RecordReviewStrip} draft=${draft} baseline=${savedDraft.current} languages=${languages} hotel=${boot.hotelRendererPreview===true} travel=${boot.travelInfoRendererPreview===true}/>
-    <${InventoryStoredDraft} enabled=${boot.staffDraftRecovery===true} draft=${draft} baseline=${savedDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setValidation(null)}}/>
-    <${InventoryReadiness} record=${rec} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} onCatalog=${()=>setTab("MASTER")}/>
-    ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
-    <div className="ic-phone-section"><label>Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}>${[["MASTER","Stay & location"],["ROOMS","Rooms & rates"],["CHANNELS","Distribution"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<option key=${id} value=${id}>${label}</option>`)}</select></label></div>
-    <div className="tabs ic-property-tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & rates"],["CHANNELS","Distribution"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
-    <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages} hotelRenderer=${boot.hotelRendererPreview===true} travelInfoRenderer=${boot.travelInfoRendererPreview===true}/>`:renderAudit()}</div>
-  </div>`;
-}
-function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated,draftStore}){
-  const [query,setQuery]=useState("");
-  const [status,setStatus]=useState("");
-  const [active,setActive]=useState(target?.bundle||null);
-  const [page,setPage]=useState(1);
-  const rows=(boot.records||[]).filter(x=>x.entityType==="HOTEL");
-  const filtered=rows.filter(h=>(!status||h.status===status)&&(!query||[h.name,h.code,h.slug,h.details?.city].join(" ").toLowerCase().includes(query.toLowerCase())));
-  const hotels=[...filtered].sort((a,b)=>text(a.name).localeCompare(text(b.name)));
-  const pageSize=100;
-  const totalPages=Math.max(1,Math.ceil(hotels.length/pageSize));
-  const currentPage=Math.min(page,totalPages);
-  const visible=hotels.slice((currentPage-1)*pageSize,currentPage*pageSize);
-  async function openHotel(h){try{setBusy("Loading property…");const result=await request("INVENTORY_V9_GET_RECORD",{id:h.id,entityType:"HOTEL"});if(!result?.record||result.record.entityType!=="HOTEL")throw new Error("Hotel record was not returned from Inventory.");setActive(result)}catch(err){setToast(err.message,true)}finally{setBusy("")}}
-  function createHotel(){setActive(recordBundle("HOTEL"))}
-  if(active)return html`<${PDPropertyWorkspace} draftStore=${draftStore} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} initialField=${active===target?.bundle?target.fieldPath:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
-  return html`<div className="grid">
-    <div className="top"><div><div className="eyebrow">RIAINTRA / ALTEA</div><h1>Property Master Directory</h1><div className="sub">Choose a hotel to view or edit its details.</div></div><div className="toolbar"><button className="btn primary" onClick=${createHotel}>Add hotel</button></div></div>
-    <div className="card panel">
-      <div className="filters"><div className="field grow"><label>Property / Code</label><input className="input" value=${query} onInput=${e=>{setQuery(e.target.value);setPage(1)}} placeholder="Search real hotel records"/></div><div className="field w180"><label>Status</label><select className="select" value=${status} onChange=${e=>{setStatus(e.target.value);setPage(1)}}><option value="">ALL STATUSES</option>${STATUS.map(s=>html`<option value=${s}>${s}</option>`)}</select></div></div>
-      <div className="tablewrap"><table className="table inventory-card-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col">Type</th><th scope="col">Sys Code</th><th scope="col">Master Title</th><th scope="col">Dest</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody role="rowgroup">
-        ${visible.length?visible.map(h=>html`<tr className="clickrow" role="row" onClick=${()=>openHotel(h)}><td data-label="Type" role="cell">${h.details?.propertyType||"HOTEL"}</td><td data-label="Code" role="cell"><b>${h.code||"—"}</b></td><td data-label="Property" role="cell">${h.name||"—"}</td><td data-label="Destination" role="cell">${(boot.records||[]).find(x=>x.id===h.details?.destinationId)?.code||h.details?.destinationCode||"—"}</td><td data-label="Status" role="cell">${statusPill(h.status)}</td><td data-label="Actions" role="cell"><button type="button" className="btn small" onClick=${e=>{e.stopPropagation();openHotel(h)}}>Open</button></td></tr>`):html`<tr><td colSpan="6"><div className="empty">No matching hotels found.</div></td></tr>`}
-      </tbody></table></div><${Pagination} page=${currentPage} totalPages=${totalPages} total=${hotels.length} pageSize=${pageSize} onPage=${setPage}/>
+  const required=boot.publicationRequirements?.HOTEL||[];
+  const checks=useMemo(()=>hotelChecks({draft,requirements:required,directory,geography,review:translationReview}),
+    [draft,boot.publicationRequirements,directory,boot.records,translationReview]);
+  const hero=mediaInSlot(media.filter(m=>!roomMediaLink(m)&&roomPhotoCandidate(m)),["CARD","HERO","PRIMARY"]);
+  const where=[city?.name||d.city,country?.name||d.countryName].filter(Boolean).join(", ");
+  const canLeave=()=>!dirty||confirm(rec.id?"Leave with unsaved changes? Your current edits have not been saved to inventory.":"Discard this unsaved hotel? Photos already copied to the Asset Library will remain there.");
+  useEffect(()=>{
+    const warn=e=>{e.preventDefault();e.returnValue=""};
+    if(leaveGuard)leaveGuard.current=canLeave;
+    if(dirty)window.addEventListener("beforeunload",warn);
+    return ()=>{if(leaveGuard)leaveGuard.current=null;window.removeEventListener("beforeunload",warn)};
+  },[dirty,rec.id,leaveGuard]);
+  return html`<div className="property-workspace hd-workspace" ref=${workspace}>
+    <div className="top">
+      <div className="hd-identity">
+        <button type="button" className="btn small hd-back" onClick=${()=>{if(canLeave())onClose()}} aria-label="Back to hotels">‹ Hotels</button>
+        ${hero?html`<img key=${hero.url} src=${hero.url} alt="" onError=${e=>{e.currentTarget.hidden=true}}/>`:null}
+        <div><h1>${rec.name||"New hotel"}</h1><small>${[rec.code,where,prettyKey(status),catalog.catalogType==="SKANDI_COLLECTION"&&prettyKey(catalog.partnerTier)].filter(Boolean).join(" · ")}</small></div>
+      </div>
+      <${InventoryRecordActions} record=${savedRecord.current} revision=${draft.bundleRevision} dirty=${dirty} canReviewSales=${boot.inventorySalesReview===true}
+        onSave=${()=>save("save")} onValidate=${()=>save("validate")} onPublish=${()=>save("publish")} onUnpublish=${()=>save("unpublish")}
+        onArchive=${archiveProperty} onLocate=${locate} setBusy=${setBusy} setToast=${setToast} onSalesSaved=${()=>{onSaved?.();onClose()}}/>
+      <div className="ic-phone-section"><label>Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}>${hotelSections.map(([id,label])=>html`<option key=${id} value=${id}>${label}</option>`)}</select></label></div>
+      <div className="tabs ic-property-tabs">${hotelSections.map(([id,label])=>html`<button type="button" key=${id} className=${`tab ${tab===id?"active":""}`} aria-current=${tab===id?"page":undefined} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
+    </div>
+    <div className="property-body" ref=${body}>
+      <${InventoryDraftRecoveryNotice} recovery=${recovery}/>
+      ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>
+        ${validation.valid?"Validation passed for this draft.":(validation.errors||[]).join(" ")||"Validation failed. Review this property."}
+        <button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
+      <${HotelChecklist} checks=${checks} requirements=${required} onLocate=${locate}/>
+      <div hidden=${tab!=="MASTER"&&tab!=="CHANNELS"}>${renderNuitee()}</div>
+      <div hidden=${tab!=="AUDIT"}>
+        <${InventoryAssignment} record=${rec} records=${boot.records||[]} profile=${boot.session?.profile||{}} update=${update} focus=${initialField==="publication.owner"}/>
+        <${InventoryStoredDraft} enabled=${boot.staffDraftRecovery===true} draft=${draft} baseline=${savedDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setValidation(null)}}/>
+      </div>
+      ${tab==="AUDIT"?html`<div className="hd-review">
+        <${RecordReviewStrip} draft=${draft} baseline=${savedDraft.current} languages=${languages} hotel=${boot.hotelRendererPreview===true} travel=${boot.travelInfoRendererPreview===true}/>
+        <${InventoryReadiness} record=${rec} requirements=${required} catalog=${catalog} onCatalog=${()=>locate({path:"catalog.partnerTier"})}/>
+        <div className="card panel">${renderVisibility()}</div>
+        ${renderAudit()}
+      </div>`:tab==="MASTER"?renderMaster():tab==="GUEST"?renderGuest():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():
+        tab==="CMS"?renderCms():tab==="MEDIA"?renderMedia():html`<${InventoryDraftPreview} draft=${draft} languages=${languages} hotelRenderer=${boot.hotelRendererPreview===true} travelInfoRenderer=${boot.travelInfoRendererPreview===true}/>`}
     </div>
   </div>`;
 }
+
+// The bootstrap contains identity, catalog and parent references, not full hotel bundles.
+function hotelSearchKey(value){
+  return text(value).normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+}
+function hotelDirectoryIndex(records,catalog){
+  const places=new Map(records.filter(r=>GEOGRAPHY.includes(r.entityType)).map(r=>[r.id,r]));
+  const listings=new Map();
+  for(const row of catalog){
+    const id=row.targetEntityId||(row.targetRecordType==="HOTEL"&&row.targetRecordId);
+    if(id&&(!listings.has(id)||listings.get(id).active===false))listings.set(id,row);
+  }
+  return records.filter(r=>r.entityType==="HOTEL").map(record=>{
+    const chain=[],seen=new Set();
+    let id=record.parentEntityId;
+    while(id&&!seen.has(id)&&places.has(id)){
+      seen.add(id);
+      const item=places.get(id);
+      chain.push(item);id=item.parentEntityId;
+    }
+    const needsLocation=!chain.length||!!id||chain.some(item=>item.active===false||item.status==="ARCHIVED");
+    const country=chain.find(r=>r.entityType==="COUNTRY");
+    const town=chain.find(r=>["CITY","DESTINATION"].includes(r.entityType));
+    const location=[...new Set([chain[0]?.name,town?.name,country?.name].filter(Boolean))].join(" · ");
+    const listing=listings.get(record.id);
+    const collection=listing?listing.active!==false&&listing.catalogType==="SKANDI_COLLECTION":record.collectionType==="SKANDI_COLLECTION";
+    const tier=collection?hotelTierForDisplay("",listing?listing.partnerTier:record.partnerTier)||"UNASSIGNED":"";
+    const search=hotelSearchKey([record.code,record.name,record.publicId,record.slug,record.sourceReference,record.contentOwner,
+      ...chain.flatMap(p=>[p.name,p.code]),...(record.searchKeywords||[])].join(" "));
+    return {record,location,needsLocation,tier,search,country:country?.id||"",nameKey:hotelSearchKey(record.name)};
+  });
+}
+function filterHotelDirectory(rows,{query="",status="",tier="",country="",work="",order=""}){
+  const term=hotelSearchKey(query),words=term.split(" ");
+  const filtered=rows.filter(row=>{
+    const r=row.record;
+    return (!status||r.status===status)&&(!tier||(tier==="NONE"?!row.tier:row.tier===tier))&&
+      (!country||row.country===country)&&(!work||(work==="LOCATION"?row.needsLocation:
+        work==="OWNER"?!text(r.contentOwner).trim():work==="DRAFT"?["DRAFT","REVIEW"].includes(r.status):
+        work==="HIDDEN"?r.status==="PUBLISHED"&&(!r.customerVisible||r.active===false):false))&&
+      words.every(word=>row.search.includes(word));
+  });
+  const rank=row=>term&&(hotelSearchKey(row.record.code)===term||row.nameKey===term)?0:1;
+  return filtered.sort((a,b)=>rank(a)-rank(b)||
+    (order==="RECENT"?text(b.record.updatedAt).localeCompare(text(a.record.updatedAt)):
+      order==="PLACE"?a.location.localeCompare(b.location):0)||
+    text(a.record.name).localeCompare(text(b.record.name))||text(a.record.code).localeCompare(text(b.record.code)));
+}
+function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated,draftStore,leaveGuard}){
+  const [filters,setFilters]=useState({});
+  const [active,setActive]=useState(target?.bundle||null);
+  const [startImport,setStartImport]=useState(false);
+  const [page,setPage]=useState(1);
+  const rows=useMemo(()=>hotelDirectoryIndex(boot.records||[],boot.catalog||[]),[boot.records,boot.catalog]);
+  const countries=useMemo(()=>{
+    const ids=new Set(rows.map(row=>row.country));
+    return (boot.records||[]).filter(r=>r.entityType==="COUNTRY"&&ids.has(r.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  },[rows,boot.records]);
+  const hotels=useMemo(()=>filterHotelDirectory(rows,filters),[rows,filters]);
+  const pageSize=40;
+  const totalPages=Math.max(1,Math.ceil(hotels.length/pageSize));
+  const currentPage=Math.min(page,totalPages);
+  const visible=hotels.slice((currentPage-1)*pageSize,currentPage*pageSize);
+  const filter=(key,value)=>{setFilters(old=>({...old,[key]:value}));setPage(1)};
+  const reset=()=>{setPage(1);setFilters({})};
+  async function openHotel(h){
+    try{
+      setBusy("Loading property…");
+      const result=await request("INVENTORY_V9_GET_RECORD",{id:h.id,entityType:"HOTEL"});
+      if(!result?.record?.id||result.record.id!==h.id||result.record.entityType!=="HOTEL")throw new Error("Inventory did not return this hotel.");
+      setStartImport(false);setActive(result);
+    }catch(err){setToast(err.message,true)}finally{setBusy("")}
+  }
+  function createHotel(fromSupplier){setStartImport(fromSupplier);setActive(recordBundle("HOTEL"))}
+  if(active)return html`<${PDPropertyWorkspace} key=${active.record.id||"new"} directory=${rows} leaveGuard=${leaveGuard} startImport=${startImport}
+    importHint=${/^lp[a-z0-9]{1,64}$/.test(filters.query?.trim())?filters.query.trim():""}
+    draftStore=${draftStore} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined}
+    initialField=${active===target?.bundle?target.fieldPath:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
+  const workOptions=[["","All"],["DRAFT","Drafts & review"],["LOCATION","Check location"],["OWNER","No owner"],["HIDDEN","Published but hidden"]];
+  const choices=(key,label,options)=>html`<label>${label}<select className="select" value=${filters[key]||""} onChange=${e=>filter(key,e.target.value)}>
+    ${options.map(([value,title])=>html`<option key=${value} value=${value}>${title}</option>`)}
+  </select></label>`;
+  return html`<section className="hd-directory">
+    <header className="hd-heading"><h2>Hotels</h2>
+      <div className="toolbar"><button type="button" className="btn" onClick=${()=>createHotel(false)}>Add hotel</button>
+        ${boot.nuiteePropertyImport===true?html`<button type="button" className="btn primary" onClick=${()=>createHotel(true)}>Import from Nuitée</button>`:null}</div></header>
+    <div className="hd-filters">
+      <label>Find a hotel<input type="search" className="input" value=${filters.query||""} onInput=${e=>filter("query",e.target.value)} placeholder="Name, code, destination or owner"/></label>
+      ${choices("country","Country",[["","All countries"],...countries.map(r=>[r.id,r.name])])}
+      ${choices("tier","Collection",[["","All hotels"],["SELECT","Select"],["SIGNATURE","Signature"],["EXCELSIOR","Excelsior"],["UNASSIGNED","Tier missing"],["NONE","Outside collection"]])}
+      ${choices("status","Status",[["","All statuses"],...STATUS.map(s=>[s,prettyKey(s)])])}
+      ${choices("order","Sort by",[["","Hotel name"],["RECENT","Last updated"],["PLACE","Destination"]])}
+    </div>
+    <div className="hd-facets">
+      ${choices("work","Work queue",workOptions)}
+      ${workOptions.map(([key,label])=>
+        html`<button key=${key} type="button" aria-pressed=${(filters.work||"")===key} onClick=${()=>filter("work",key)}>${label}</button>`)}
+      <button type="button" className="hd-clear" onClick=${reset}>Reset filters</button>
+    </div>
+    <div className="hd-results" aria-live="polite">${hotels.length} of ${rows.length} hotels</div>
+    <div className="hd-list">
+      <div className="hd-row hd-titles" aria-hidden="true"><span>Hotel / code</span><span>Destination</span><span>Collection</span><span>Status</span><span>Last updated</span><span></span></div>
+      ${visible.map(({record:h,location,tier,needsLocation})=>html`<button type="button" className="hd-row" key=${h.id} onClick=${()=>openHotel(h)}>
+        <span className="hd-name">${h.name||"Untitled hotel"}<small>${h.code||"No code"}${h.contentOwner?" · "+h.contentOwner:""}</small></span>
+        <span className="hd-place">${location||"No location"}${needsLocation?html`<small>Review parent</small>`:null}</span>
+        <span className="hd-tier">${tier==="UNASSIGNED"?"Tier missing":tier?prettyKey(tier):"No collection"}</span>
+        <span className="hd-status">${statusPill(h.status,prettyKey(h.status))}</span>
+        <span className="hd-date">${h.updatedAt?.slice(0,10)||"—"}</span><span className="hd-arrow" aria-hidden="true">›</span>
+      </button>`)}
+      ${!visible.length?html`<div className="empty">No hotels match these filters. <button type="button" className="btn" onClick=${reset}>Show all hotels</button></div>`:null}
+    </div>
+    <${Pagination} page=${currentPage} totalPages=${totalPages} total=${hotels.length} pageSize=${pageSize} onPage=${setPage}/>
+  </section>`;
+}
+
 
 function findInventoryRecords(boot,query){
   const key=value=>text(value).trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -6143,7 +6542,9 @@ function App(){
   const [quality,setQuality]=useState({report:null,loading:false,error:""});
   const qualityRequest=useRef(null);
   const recordOpening=useRef(false);
+  const hotelGuard=useRef(null);
   function switchInventoryView(next){
+    if(view==="property"&&hotelGuard.current&&!hotelGuard.current())return;
     if(next==="aircraft")setAircraftAirline("");
     if(next==="master"&&masterFilter==="HOTEL")setMasterFilter("");
     setTarget(null);
@@ -6294,7 +6695,7 @@ function App(){
         view==="provider"?html`<${ProviderWorkspace} key=${staffId} initialReview=${activeTarget?.review} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView} openFidsDirectory=${name=>{setFidsQuery(name);switchInventoryView("fidsAirlines")}}/>`:
         view==="fidsAirlines"?html`<${FidsAirlineDirectory} key=${staffId} initialQuery=${fidsQuery} setBusy=${setBusy} setToast=${setToast}/>`:
         (view==="master"||INVENTORY_DIRECTORS[view])?html`<${MasterRecords} director=${INVENTORY_DIRECTORS[view]} draftStore=${draftStore} key=${staffId+":"+view+":"+(activeTarget?.bundle?.record?.id||"master")} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
-        view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"property")} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
+        view==="property"?html`<${PropertyDirector} leaveGuard=${hotelGuard} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"property")} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="dated"?html`<${DatedInventory} key=${activeTarget?.datedId||activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} initialDatedId=${activeTarget?.datedId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
@@ -6306,4 +6707,4 @@ function App(){
     ${toast?html`<div className=${`toast ${toast.error?"error":""}`}>${toast.message}</div>`:null}
   </div>`
 }
-createRoot(document.getElementById("root")).render(html`<${React.StrictMode}><${App}/></${React.StrictMode}>`); 
+createRoot(document.getElementById("root")).render(html`<${React.StrictMode}><${App}/></${React.StrictMode}>`);
