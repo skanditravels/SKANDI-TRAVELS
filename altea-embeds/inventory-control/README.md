@@ -1,5 +1,17 @@
 # INFO / LOG — Inventory Control
 
+## INFO / LOG · 2027-01-01 · Hotel workspace
+
+**Find or start a property.** Open **Property Director** in Inventory Control. Search by code, name, area, destination, country or content owner. Add country, collection and status filters or use **Drafts & review**, **Check location**, **No owner** and **Published but hidden**. The directory follows the existing place hierarchy. Search the directory before adding a property. Suggestions use the records available to the editor and cannot guarantee there are no duplicates.
+
+**Start from Nuitée.** Select **Import from Nuitée** in the directory. A lowercase hotel ID such as `lp…` in the search box carries into the dialog. Only **Load hotel** requests a supplier lookup. Check any similar names against the address and review changes to existing values. Use **One per hotel and room** to start with a smaller set of photos, or clear photos for a text-only import. Presets apply across the hotel and selected rooms, including photos outside the current view. The editor limits each batch to 50 photos and the record to 80 media entries.
+
+**Review the draft.** The checklist leads to missing fields and flags potential duplicates, translations awaiting confirmation and suggested improvements. The six required fields come from the server. The checklist does not certify publication or availability. Set an optional **Catalog collection tier** in **Stay & location**. Review facilities in **Guest experience**. In **Rooms & rates**, find rooms by code, supplier room ID, name or bed type. Filter for missing capacity, photos or selling configurations. Review inventory ownership and channels in **Distribution**.
+
+**Manage images.** Import copies approved photos into the public Asset Library immediately. Leaving an unsaved hotel does not remove the files. **Retry missing photos** reuses valid preview links during the same editing session, without another hotel search. If links expire, refresh the property to get a new preview. **Photos** lets staff swap eligible hero, card and gallery images without uploading them again. Use the full media editor for conflicting placements or localized images. Room photos stay attached to physical rooms.
+
+**Finish.** Check translations in **Content**, inspect **Preview**, then use **Review** for the owner, draft recovery, publication settings, changes and history. Save, validate, publish and review sales separately. Existing revision checks and staff permissions apply. The current website receiver, page controller and backend contracts are unchanged.
+
 ## INFO / LOG · 2027-01-01 · Import from Nuitée
 
 In **Property Director**, open a hotel or choose **Add hotel**. In **Stay & location** or **Distribution**, choose **Import from Nuitée**. For a linked hotel choose **Refresh from Nuitée**. Enter its verified lowercase `lp…` ID and select **Load hotel**. Match the address before continuing. The separate supplier directory search still uses Duffel.
