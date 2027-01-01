@@ -15,14 +15,36 @@ async function loginPage(t) {
   t.after(() => outer.window.close());
   const w = outer.window.document.querySelector('iframe').contentWindow;
   const messages = [];
-  outer.window.postMessage = message => messages.push(message);
+  outer.window.postMessage = (message, targetOrigin) => messages.push({...message, targetOrigin});
   w.matchMedia = () => ({matches:false,addEventListener(){}});
   w.requestAnimationFrame = fn => fn();
   w.document.open(); w.document.write(html); w.document.close();
   w.eval(w.document.querySelector('script[data-skandi-part="riaintra"]').textContent);
-  const receive = (type, payload = {}, requestId = '') => w.dispatchEvent(new w.MessageEvent('message', {source:outer.window,data:{source:'SKANDI_WIX_PARENT',type,payload,requestId}}));
+  // Synthetic MessageEvents default to an empty origin, unlike the Wix parent's postMessage.
+  const receive = (type, payload = {}, requestId = '', origin = outer.window.location.origin, source = outer.window) =>
+    w.dispatchEvent(new w.MessageEvent('message', {source,origin,data:{source:'SKANDI_WIX_PARENT',type,payload,requestId}}));
   return {w,doc:w.document,messages,receive,html};
 }
+
+test('only the trusted parent can enable login and receive credentials', async t => {
+  const {w,doc,messages,receive} = await loginPage(t);
+  const submit = doc.getElementById('login-submit');
+  const notice = {deviceTrustChoice:true, message:'Secure staff login ready.'};
+  for (const origin of ['', 'https://www.skanditravels.com.example.org']) {
+    receive('STAFF_LOGIN_NOTICE', notice, '', origin);
+    assert.equal(submit.disabled, true);
+  }
+  receive('STAFF_LOGIN_NOTICE', notice, '', 'https://www.skanditravels.com', w);
+  assert.equal(submit.disabled, true);
+
+  receive('STAFF_LOGIN_NOTICE', notice);
+  assert.equal(submit.disabled, false);
+  doc.getElementById('login-username').value = 'AB1234';
+  doc.getElementById('login-password').value = 'example-password';
+  submit.click();
+  const request = messages.find(message => message.type === 'STAFF_LOGIN_REQUEST');
+  assert.equal(request.targetOrigin, 'https://www.skanditravels.com');
+});
 
 test('compiled login loads both master logos and recovers after a failed image', async t => {
   const {w,doc,messages,receive,html} = await loginPage(t);
@@ -62,9 +84,12 @@ test('login validation, request correlation, password visibility and reset remai
   send(); assert.match(doc.getElementById('login-error').textContent,/valid SK-ID/);
   user.value='ab-1234'; user.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(user.value,'AB1234');
-  password.value='example-password'; visibility.click();
-  assert.equal(password.type,'text'); assert.equal(visibility.getAttribute('aria-pressed'),'true');
-  visibility.click(); assert.equal(password.type,'password');
+  password.value='example-password';
+  assert.equal(password.type,'password'); assert.equal(visibility.getAttribute('aria-label'),'Show password');
+  visibility.click();
+  assert.equal(password.type,'text'); assert.equal(visibility.getAttribute('aria-label'),'Hide password');
+  visibility.click();
+  assert.equal(password.type,'password'); assert.equal(visibility.getAttribute('aria-label'),'Show password');
   send();
   const login = messages.find(x=>x.type==='STAFF_LOGIN_REQUEST');
   assert.equal(login.payload.skId,'AB1234'); assert.equal(login.payload.password,'example-password'); assert.equal(login.payload.trustDevice,false); assert.equal(password.value,'');
