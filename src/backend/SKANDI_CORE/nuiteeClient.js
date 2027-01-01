@@ -41,7 +41,9 @@ export async function nuiteeClient() {
     // and IATA from SKANDI can only scope an explicit hotel rate request.
     const route=path===API+"/hotels/rates" || path===BOOK+"/rates/prebook" || path===BOOK+"/rates/book";
     const booking=path.startsWith(BOOK+"/bookings/") && /^[A-Za-z0-9_-]+$/.test(path.slice((BOOK+"/bookings/").length));
-    if(!(route && method==="POST") && !(booking && ["GET","PUT"].includes(method)))
+    const detail=method==="GET" && path.startsWith(API+"/data/hotel?hotelId=") &&
+      /^lp[a-z0-9]{1,64}&language=en$/.test(path.slice((API+"/data/hotel?hotelId=").length));
+    if(!detail && !(route && method==="POST") && !(booking && ["GET","PUT"].includes(method)))
       throw nuiteeError("NUITEE_ENDPOINT_DISABLED","Hotel operation is unavailable.",403);
     let timer;
     const run = async () => {
@@ -97,6 +99,17 @@ export async function nuiteeClient() {
   }
   return {
     live, settlement, rates, homeRates,
+    // Share the existing monthly search allowance and coalesce identical reads.
+    // No provider payload is written to the public homepage price cache.
+    hotelDetails(id) {
+      if(typeof id!=="string" || !/^lp[a-z0-9]{1,64}$/.test(id))
+        throw nuiteeError("NUITEE_INVALID_ID","Enter the exact Nuitée hotel ID starting with lp.",400);
+      return meteredNuitee(live,"search",[key,"hotel-details",id,"en"],async()=>{
+        const result=await request(API+"/data/hotel?hotelId="+id+"&language=en","GET",null,15000);
+        if(result.data?.id!==id)throw nuiteeError("NUITEE_ID_MISMATCH","The returned hotel did not match this ID.");
+        return result.data;
+      });
+    },
     prebook:(offerId,selectionId,verify=false)=>meteredNuitee(live,verify?"verify":"prebook",[key,selectionId,offerId],
       ()=>request(BOOK+"/rates/prebook","POST",{offerId,usePaymentSdk:false},25000)),
     book:body=>meteredNuitee(live,"book",body.clientReference,

@@ -22,6 +22,7 @@ import { requiredPublicationFields, inventoryInputOrigin, inventoryInputFields }
 import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings, validateHotelAllotmentDraft } from "backend/SKANDI_CORE/hotelRatePlans";
 import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState, inventoryDepartureInstant } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { previewNuiteeProperty, importNuiteePhoto } from "backend/SKANDI_CORE/nuiteeProperty";
 import { nuiteeClient } from "backend/SKANDI_CORE/nuiteeClient";
 import { nuiteeUsageStatus, configureNuiteeUsage } from "backend/SKANDI_CORE/nuiteeUsage";
 import { searchNuiteeStays, quoteNuiteeRate } from "backend/SKANDI_CORE/nuiteeStays";
@@ -595,6 +596,7 @@ export async function getInventoryBootstrapCore(input={}){
     hotelRendererPreview:true,
     bulkTranslationReview:true,
     bulkCatalogClassification:true,
+    nuiteePropertyImport:true,
     hotelSupplierAvailabilityReview:true,
     travelInfoRendererPreview:true,
     categoryCapabilities:INVENTORY_CATEGORY_CAPABILITIES,
@@ -2130,6 +2132,36 @@ export async function getInventoryTravelInfoPreviewCore(input={}){
     id:id||"inventory-preview",entity_type:type,name:clean(source.name,300),code:clean(source.code,180),slug:clean(source.slug,240),
     details:object(source.details),seo:{},localized:array(draft.localizedContent),media
   },language,verified)};
+}
+
+// Preview and photo transfer never save, publish or release an inventory record.
+async function nuiteeInventoryActor(){
+  const actor=actorId(await requireInventoryAccess({write:true}));
+  if(!actor)throw new Error("INVENTORY_WRITE_ACCESS_DENIED");
+  return actor;
+}
+export async function inventoryNuiteePropertyCore(input={}){
+  const actor=await nuiteeInventoryActor();
+  const {hotelId,id}=input;
+  if(typeof hotelId!=="string"||!/^lp[a-z0-9]{1,64}$/.test(hotelId))throw new Error("NUITEE_INVALID_ID");
+  if(id){
+    if(!isUuid(id))throw new Error("INVENTORY_ID_REQUIRED");
+    const snapshot=await readInventoryWriteSnapshot({id,entityType:"HOTEL"});
+    if(snapshot.primary?.entity_type!=="HOTEL"||snapshot.primary.status==="ARCHIVED")throw new Error("INVENTORY_RECORD_NOT_FOUND");
+    if(input.bundleRevision!==inventoryBundleRevision(snapshot))throw inventoryConcurrentEdit();
+  }
+  const rows=await selectAllPaged("inventory_master_entities",{
+    select:"id,code,channels:details->channels,direct:details->>providerAccommodationId",
+    entity_type:"eq.HOTEL",order:"id.asc"
+  },20000,true);
+  const duplicate=rows.find(row=>row.id!==id&&(row.direct===hotelId||
+    array(row.channels).some(ch=>ch?.provider==="NUITEE"&&ch.propId===hotelId&&ch.active!==false)));
+  if(duplicate)throw Object.assign(new Error("NUITEE_HOTEL_LINKED"),{publicMessage:"This ID is already linked to "+duplicate.code+". Open that hotel to refresh it."});
+  return previewNuiteeProperty(await nuiteeClient(),hotelId,actor);
+}
+export async function inventoryNuiteePhotoCore(input={}){
+  const actor=await nuiteeInventoryActor();
+  return importNuiteePhoto(input.ticket,actor);
 }
 
 // Bind both the target account and the audit actor on the server.

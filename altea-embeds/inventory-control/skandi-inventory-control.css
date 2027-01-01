@@ -877,3 +877,38 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .ic-pin-stage button[aria-pressed=true]{background:#007978;outline:3px solid #6bfbf8}
 .ic-impact button:disabled{opacity:.55}
 @media(max-width:950px){.ic-desk-layout{grid-template-columns:1fr}.ic-desk-layout nav{grid-template-columns:1fr 1fr}.ic-compare{grid-template-columns:1fr}.ic-visual{padding:9px}.ic-review-strip{max-height:42dvh;overflow:auto}.ic-story input{max-width:100%}}
+
+/* Property Director · Nuitée */
+.nt-import{margin:0 0 14px;min-width:0}
+.nt-import .paneltitle{gap:10px;flex-wrap:wrap;margin:0}
+.nt-modal{padding:0;border:1px solid #b0c6da;box-shadow:0 12px 45px #04213b44;width:min(670px,94vw);max-width:94vw;max-height:92dvh;color:#152b43;background:white;text-align:left;font:14px/1.5 Arial,sans-serif}
+.nt-modal::backdrop{background:#071c35a8}
+.nt-layout{display:flex;flex-direction:column;max-height:90dvh;min-width:0}
+.nt-head,.nt-footer,.nt-scroll{padding:16px 20px}
+.nt-head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #cedeec}
+.nt-head h2{font-size:18px;margin:0}
+.nt-scroll{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.nt-scroll p{font-size:14px;line-height:1.45;margin:7px 0 12px}
+.nt-scroll label{font-size:14px;color:inherit;text-transform:none;letter-spacing:normal}
+.nt-scroll .input{display:block;width:100%;font-size:16px;margin-top:5px}
+.nt-scroll details{border-top:1px solid #b6cede;padding:9px 0}
+.nt-scroll summary{cursor:pointer;font-weight:bold;color:#003869;padding:5px 0}
+.nt-scroll .nt-choice{display:flex;gap:9px;align-items:start;padding:10px 4px;border-top:1px solid #edf2f7;cursor:pointer}
+.nt-choice span span,.nt-choice small{display:block;white-space:pre-line;max-height:110px;overflow:auto}
+.nt-choice small{color:#526884;font-size:13px}
+.nt-scroll input[type=checkbox]{appearance:auto;accent-color:#00599e;width:18px;height:18px;flex:none;vertical-align:middle;margin:0 5px 0 0}
+.nt-gallery{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(133px,100%),1fr));margin-top:12px}
+.nt-gallery label{cursor:pointer;font-size:12px}
+.nt-gallery img,.nt-gallery .nt-no-photo{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#eff5fb;margin-bottom:6px}
+.nt-footer{border-top:1px solid #cedeec;background:#f6f9fc}
+.nt-footer:empty{display:none}
+.nt-modal .toolbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0}
+.nt-modal .btn{white-space:normal;min-height:36px;height:auto}
+@media(max-width:560px){.nt-head,.nt-footer,.nt-scroll{padding:12px}.nt-modal .btn{min-height:42px}.nt-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.nt-footer .toolbar .btn{flex:auto}}
+.nt-property{display:flex;align-items:center;gap:14px;padding-bottom:10px}
+.nt-property img,.nt-property .nt-no-photo{width:30%;max-width:150px;aspect-ratio:4/3;object-fit:cover;background:#edf4fa}
+.nt-property strong{display:block;font-size:18px}
+.nt-property p,.nt-count{margin:3px 0}
+.nt-property small,.nt-count{color:#3c5370;font-size:13px}
+.nt-count{margin-bottom:10px}
+.nt-modal .nt-no-photo{display:grid;align-items:center;text-align:center;font-weight:400;color:#465e76;font-size:12px;padding:4px}

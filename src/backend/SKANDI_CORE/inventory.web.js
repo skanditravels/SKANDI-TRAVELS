@@ -27,6 +27,8 @@ import {
   getInventoryMediaUsageCore,
   getInventoryHotelPreviewCore,
   getInventoryTravelInfoPreviewCore,
+  inventoryNuiteePropertyCore,
+  inventoryNuiteePhotoCore,
   inventoryNuiteeUsageCore,
   getInventoryHotelSupplierRatesCore,
   getInventoryHotelSupplierQuoteCore,
@@ -126,6 +128,10 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_HOTEL_PREVIEW_DATA", getInventoryHotelPreviewCore),
   INVENTORY_V9_TRAVEL_INFO_PREVIEW:
     action("INVENTORY_V9_TRAVEL_INFO_PREVIEW_DATA", getInventoryTravelInfoPreviewCore),
+  INVENTORY_V9_NUITEE_PROPERTY:
+    action("INVENTORY_V9_NUITEE_PROPERTY_RESULT", inventoryNuiteePropertyCore),
+  INVENTORY_V9_NUITEE_PHOTO:
+    action("INVENTORY_V9_NUITEE_PHOTO_RESULT", inventoryNuiteePhotoCore),
   INVENTORY_V9_NUITEE_USAGE:
     action("INVENTORY_V9_NUITEE_USAGE_RESULT", inventoryNuiteeUsageCore),
   INVENTORY_V9_HOTEL_SUPPLIER_RATES:
