@@ -2547,8 +2547,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/riaintra/riaintra.receiver.html",
       "receiverFile": "riaintra-embeds/riaintra/riaintra.receiver.html",
-      "sha256": "2ed0bcd3a5eb01a13b222ad41460148134403fbdb0a389e27d9325843d71d75e",
-      "bytes": 67584
+      "sha256": "32989c0d8105866df0d7d984349cf918cca9b37af9086791a7adf3cda567b9cd",
+      "bytes": 73333
     },
     {
       "key": "staffLogin",
@@ -3661,8 +3661,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "3ed5601959201795f076aa793532119919e1a9ea0241c600d8641d0073188918",
-      "bytes": 980875
+      "sha256": "fafd6cac9206d8e5bf871d4a9b77fa508154def05cd37f0eedb26bc4d491fdd2",
+      "bytes": 1004162
     },
     {
       "key": "uniformCenter",

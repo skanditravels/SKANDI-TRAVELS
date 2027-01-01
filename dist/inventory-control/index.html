@@ -1581,6 +1581,41 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .ic-impact button:disabled{opacity:.55}
 @media(max-width:950px){#skandi-app-root .ic-desk-layout{grid-template-columns:1fr}#skandi-app-root .ic-desk-layout nav{grid-template-columns:1fr 1fr}#skandi-app-root .ic-compare{grid-template-columns:1fr}#skandi-app-root .ic-visual{padding:9px}#skandi-app-root .ic-review-strip{max-height:42dvh;overflow:auto}#skandi-app-root .ic-story input{max-width:100%}}
 
+/* Property Director · Nuitée */
+#skandi-app-root .nt-import{margin:0 0 14px;min-width:0}
+#skandi-app-root .nt-import .paneltitle{gap:10px;flex-wrap:wrap;margin:0}
+#skandi-app-root .nt-modal{padding:0;border:1px solid #b0c6da;box-shadow:0 12px 45px #04213b44;width:min(670px,94vw);max-width:94vw;max-height:92dvh;color:#152b43;background:white;text-align:left;font:14px/1.5 Arial,sans-serif}
+#skandi-app-root .nt-modal::backdrop{background:#071c35a8}
+#skandi-app-root .nt-layout{display:flex;flex-direction:column;max-height:90dvh;min-width:0}
+#skandi-app-root .nt-head,#skandi-app-root .nt-footer,#skandi-app-root .nt-scroll{padding:16px 20px}
+#skandi-app-root .nt-head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #cedeec}
+#skandi-app-root .nt-head h2{font-size:18px;margin:0}
+#skandi-app-root .nt-scroll{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+#skandi-app-root .nt-scroll p{font-size:14px;line-height:1.45;margin:7px 0 12px}
+#skandi-app-root .nt-scroll label{font-size:14px;color:inherit;text-transform:none;letter-spacing:normal}
+#skandi-app-root .nt-scroll .input{display:block;width:100%;font-size:16px;margin-top:5px}
+#skandi-app-root .nt-scroll details{border-top:1px solid #b6cede;padding:9px 0}
+#skandi-app-root .nt-scroll summary{cursor:pointer;font-weight:bold;color:#003869;padding:5px 0}
+#skandi-app-root .nt-scroll .nt-choice{display:flex;gap:9px;align-items:start;padding:10px 4px;border-top:1px solid #edf2f7;cursor:pointer}
+#skandi-app-root .nt-choice span span,#skandi-app-root .nt-choice small{display:block;white-space:pre-line;max-height:110px;overflow:auto}
+#skandi-app-root .nt-choice small{color:#526884;font-size:13px}
+#skandi-app-root .nt-scroll input[type=checkbox]{appearance:auto;accent-color:#00599e;width:18px;height:18px;flex:none;vertical-align:middle;margin:0 5px 0 0}
+#skandi-app-root .nt-gallery{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(133px,100%),1fr));margin-top:12px}
+#skandi-app-root .nt-gallery label{cursor:pointer;font-size:13px}
+#skandi-app-root .nt-gallery img,#skandi-app-root .nt-gallery .nt-no-photo{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#eff5fb;margin-bottom:6px}
+#skandi-app-root .nt-footer{border-top:1px solid #cedeec;background:#f6f9fc}
+#skandi-app-root .nt-footer:empty{display:none}
+#skandi-app-root .nt-modal .toolbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0}
+#skandi-app-root .nt-modal .btn{white-space:normal;min-height:36px;height:auto}
+@media(max-width:560px){#skandi-app-root .nt-head,#skandi-app-root .nt-footer,#skandi-app-root .nt-scroll{padding:12px}#skandi-app-root .nt-modal .btn{min-height:42px}#skandi-app-root .nt-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}#skandi-app-root .nt-footer .toolbar .btn{flex:auto}}
+#skandi-app-root .nt-property{display:flex;align-items:center;gap:14px;padding-bottom:10px}
+#skandi-app-root .nt-property img,#skandi-app-root .nt-property .nt-no-photo{width:30%;max-width:150px;aspect-ratio:4/3;object-fit:cover;background:#edf4fa}
+#skandi-app-root .nt-property strong{display:block;font-size:18px}
+#skandi-app-root .nt-property p,#skandi-app-root .nt-count{margin:3px 0}
+#skandi-app-root .nt-property small,#skandi-app-root .nt-count{color:#3c5370;font-size:13px}
+#skandi-app-root .nt-count{margin-bottom:10px}
+#skandi-app-root .nt-modal .nt-no-photo{display:grid;align-items:center;text-align:center;font-weight:400;color:#465e76;font-size:13px;padding:4px}
+
 #skandi-app-root .flight-board-shell.airport-fids-screen {
   --board-frame: #10152d;
   --board-header: #1d2244;
@@ -9944,9 +9979,9 @@ function NuiteeUsage(){
     <p className="sub">One shared monthly search limit for the website and staff. Resets on the first day of the month at 00:00 UTC.</p>
     ${usage?html`<div>
       <strong>${usage.mode.toUpperCase()} · ${usage.month.slice(0,7)} · ${usage.searches.toLocaleString()} of ${usage.limit.toLocaleString()} searches · ${usage.remaining.toLocaleString()} available</strong>
-      ${usage.remaining===0?html`<p className="notice" role="status">New rate searches have stopped. Existing reservations and checkout checks remain available.</p>`
+      ${usage.remaining===0?html`<p className="notice" role="status">New searches and hotel imports have stopped. Existing reservations and checkout checks remain available.</p>`
         :usage.searches>=usage.effectiveLimit*0.8?html`<p className="notice">At least 80% of this month’s allowance has been used.</p>`:null}
-      <p className="sub">Home batches ${calls.home||0} · Hotel searches ${calls.search||0} · Room checks ${calls.rooms||0} · Cache hits ${usage.cacheHits} · Blocked ${usage.blocked}</p>
+      <p className="sub">Home batches ${calls.home||0} · Hotel searches and imports ${calls.search||0} · Room checks ${calls.rooms||0} · Cache hits ${usage.cacheHits} · Blocked ${usage.blocked}</p>
       <p className="sub">Prebooks ${calls.prebook||0} · Final checks ${calls.verify||0} · Bookings ${calls.book||0} (${usage.confirmed} confirmed) · Retrieves ${calls.retrieve||0} · Cancellations ${calls.cancel||0} · Failures ${usage.failures}</p>
       <p>${usage.estimatedMicros==null?"USD budget off. The search limit still applies.":"Estimated search spend "+usd(usage.estimatedMicros/1e6)+" of "+usd(usage.budgetCents/100)+"."}</p>
       ${data.canEdit?html`<div><div className="formgrid two">
@@ -10345,7 +10380,7 @@ function HotelRoomWorkspace({record,catalog,media=[],setDraft,setBusy,setToast,u
     while(codes.has(code.toUpperCase()))code=base+"-"+sequence++;
     const initial={code:"",name:"",roomType:"",bedType:"",adults:null,children:null,infants:null,maxGuests:null,sizeSqm:null,window:null};
     setSelected(rooms.length);
-    const {image,photo,gallery,...facts}=copy;
+    const {image,photo,gallery,nuiteeRoomId,nuiteeHotelId,...facts}=copy;
     appendDetailRow("rooms",{...initial,...facts,id:makeId(),code:Object.keys(copy).length?code:""});
   };
   const addConfiguration=()=>{
@@ -10397,6 +10432,7 @@ function HotelRoomWorkspace({record,catalog,media=[],setDraft,setBusy,setToast,u
           <${Field} label="Window" type="select" options=${[{value:"",label:"Not recorded"},{value:"YES",label:"Yes"},{value:"NO",label:"No"}]}
             value=${roomWindow(room)===null?"":roomWindow(room)?"YES":"NO"} onChange=${value=>edit("window",value===""?null:value==="YES")}/>
           <${Field} label="Room description" type="textarea" full=${true} value=${room.description||""} onChange=${value=>edit("description",value)}/>
+          ${room.nuiteeRoomId?html`<${Field} label="Room features (one per line)" type="textarea" full=${true} value=${Array.isArray(room.features)?room.features.join("\n"):text(room.features)} onChange=${value=>edit("features",value.split("\n"))}/>`:null}
         </div>
         ${roomWindow(room)===false?html`<small>Confirm that the room description identifies the room as windowless.</small>`:null}
         <details className="ic-record-expand"><summary>Occupancy combinations and equipment</summary>
@@ -10423,6 +10459,288 @@ function HotelRoomWorkspace({record,catalog,media=[],setDraft,setBusy,setToast,u
     <${HotelRatePlansEditor} record=${record} update=${update}/>
   </div>`;
 }
+
+// A supplier preview is ephemeral. Only ordinary, editable property fields and
+// registered Asset Library placements are carried into the regular save flow.
+function nuiteePropertyLink(details={},hotelId=""){
+  const channels=(details.channels||[]).filter(ch=>ch.provider==="NUITEE");
+  const active=channels.filter(ch=>ch.active!==false);
+  const current=active[0]?.propId||(/^lp[a-z0-9]{1,64}$/.test(details.providerAccommodationId)?details.providerAccommodationId:"");
+  const id=hotelId||current;
+  if(active.length>1||active.some(ch=>ch.propId&&ch.propId!==id)||current&&current!==id||
+    !active.length&&channels.some(ch=>ch.propId===id&&id))
+    throw new Error("Check active Nuitée IDs under Distribution before importing. Keep one matching active channel.");
+  return {id,channel:active[0]};
+}
+function nuiteeParent(rec,details,places){
+  if(rec.id||rec.parentEntityId||rec.details?.cityId||rec.details?.areaId||!details.city||!details.countryName)return null;
+  const norm=v=>text(v).normalize("NFKC").trim().toLowerCase();
+  const matches=places.filter(p=>["CITY","DESTINATION"].includes(p.entityType)&&norm(p.name)===norm(details.city))
+    .filter(p=>{
+      const chain=geographyAncestors(p.id,places);
+      return chain.every(row=>row.active!==false&&row.status!=="ARCHIVED")&&chain.some(row=>
+        row.entityType==="COUNTRY"&&norm(row.name)===norm(details.countryName));
+    });
+  return matches.length===1?matches[0]:null;
+}
+function nuiteeChanges(draft,preview){
+  const rec=draft.record,d=rec.details||{},english=(draft.localizedContent||[]).map(normalizeLocalized).find(r=>r.language==="EN")||{};
+  const changes=[],missing=v=>v==null||typeof v==="string"&&!v.trim()||Array.isArray(v)&&!v.length;
+  const add=(path,label,old,value)=>{
+    if(missing(value)||JSON.stringify(old)===JSON.stringify(value)||typeof old==="string"&&old===String(value))return;
+    changes.push({path,label,old,value,empty:missing(old)});
+  };
+  if(!rec.code&&!rec.id)add("code","System code",rec.code,"NT-"+preview.hotelId.toUpperCase());
+  add("name","Hotel name",rec.name,preview.name);
+  if(preview.parent)add("localParent","SKANDI geographic parent",null,preview.parent.name+" · "+preview.parent.code);
+  const info=preview.details,labels={address:"Address",city:"City",countryName:"Country",postalCode:"Postal code",
+    officialStarRating:"Star rating",reviewCount:"Review count",checkinTime:"Check-in",checkoutTime:"Check-out",minimumCheckinAge:"Minimum age"};
+  for(const [key,label] of Object.entries(labels)){
+    if(key==="address"&&d.address&&typeof d.address==="object"){
+      const a=d.address;
+      add("details.address.line1",label,a.line1||a.lineOne||a.addressLine1||a.street,info.address);
+    }else add("details."+key,label,d[key],info[key]);
+  }
+  if(info.latitude!=null&&info.longitude!=null){
+    const existing=[d.latitude,d.longitude];
+    add("coordinates","Coordinates",existing.every(missing)?null:existing,[info.latitude,info.longitude]);
+  }
+  if(info.guestRating!=null)add("rating","Guest rating",missing(d.guestRating)?null:[d.guestRating,d.guestRatingScale||"?"],[info.guestRating,10]);
+  const facilities=Array.isArray(d.facilities)?d.facilities:[];
+  const extra=info.facilities.filter(f=>!facilities.some(x=>text(x).trim().toLowerCase()===f.toLowerCase()));
+  if(extra.length)add("facilities","Additional facilities",null,extra);
+  for(const [key,label] of Object.entries({title:"English title",shortDescription:"Short description",fullDescription:"Full description",importantInformation:"Important information"})){
+    add("en."+key,label,english[key],preview.content[key]);
+  }
+  return changes;
+}
+function nuiteeRooms(details,preview){
+  const rooms=details.rooms||[],norm=s=>text(s).trim().toLowerCase().replace(/\s+/g," ");
+  const targets=new Set();
+  return preview.rooms.map(({id,fields})=>{
+    const found=rooms.filter(r=>r.nuiteeHotelId===preview.hotelId&&r.nuiteeRoomId===id);
+    const named=rooms.filter(r=>norm(r.name)===norm(fields.name));
+    const unique=preview.rooms.filter(r=>norm(r.fields.name)===norm(fields.name)).length===1;
+    const matches=found.length?found:named;
+    const target=matches[0];
+    const blocked=matches.length>1||Boolean(target&&(targets.has(target)||!found.length&&(!unique||target.nuiteeRoomId||target.nuiteeHotelId)));
+    if(target&&!blocked)targets.add(target);
+    return {id,fields,blocked,index:rooms.indexOf(target),suggest:!blocked&&(!target||found.length===1)};
+  });
+}
+function nuiteeDraft(draft,preview,selected,makeId){
+  const next=clone(draft),rec=next.record,d=rec.details||(rec.details={});
+  const {channel}=nuiteePropertyLink(d,preview.hotelId);
+  if(channel)channel.propId=preview.hotelId;
+  else d.channels=[...(d.channels||[]),{provider:"NUITEE",id:makeId(),propId:preview.hotelId,active:true}];
+  if(!rec.id&&!d.hotelInventoryMode)d.hotelInventoryMode="PROVIDER";
+  const changes=nuiteeChanges(draft,preview).filter(change=>selected.has(change.path));
+  for(const {path,value} of changes){
+    if(path==="localParent")continue;
+    if(path.startsWith("en.")){
+      const localized=next.localizedContent||(next.localizedContent=[]);
+      let row=localized.find(r=>text(r.language).toUpperCase()==="EN");
+      if(!row){row=normalizeLocalized({language:"EN"});localized.push(row);}
+      row[path.slice(3)]=value;
+    }else if(path==="coordinates")[d.latitude,d.longitude]=value;
+    else if(path==="rating")[d.guestRating,d.guestRatingScale]=value;
+    else if(path==="facilities")d.facilities=[...(d.facilities||[]),...value];
+    else setPath(rec,path,value);
+  }
+  const links=new Map();
+  for(const room of nuiteeRooms(d,preview)){
+    if(room.blocked||!selected.has("room:"+room.id))continue;
+    const rooms=d.rooms||(d.rooms=[]);
+    let target=rooms[room.index];
+    if(!target){
+      let n=rooms.length+1;
+      const used=new Set(rooms.flatMap(r=>[r.code,r.id].map(k=>text(k).toUpperCase())));
+      while(used.has("NT-"+n))n++;
+      target={id:makeId(),code:"NT-"+n};
+      rooms.push(target);
+    }
+    // Local room IDs and existing selling configurations always stay in place.
+    if(!target.id)target.id=makeId();
+    target.nuiteeHotelId=preview.hotelId;
+    target.nuiteeRoomId=room.id;
+    const keepLimits=target.occupancyCombinations?.length||["maxGuests","adults","children","infants"].some(key=>target[key]!=null&&target[key]!=="");
+    for(const key of ["name","description","sizeSqm","adults","children","maxGuests","bedType","features"]){
+      const value=room.fields[key];
+      if(value==null||value===""||Array.isArray(value)&&!value.length||target[key]!=null&&target[key]!=="")continue;
+      if(keepLimits&&["adults","children","maxGuests"].includes(key))continue;
+      target[key]=value;
+    }
+    links.set(room.id,target.id);
+  }
+  return {next,links,changes};
+}
+function addNuiteePhoto(next,photo,links,asset){
+  const media=next.media||(next.media=[]),link=links.get(photo.room)||"";
+  if(photo.room&&!link)return false;
+  if(media.some(row=>row.active!==false&&roomMediaLink(row)===link&&
+     ((row.assetId||row.payload?.assetId)===asset.id||row.url===asset.publicUrl)))return false;
+  const role=link?"ROOM":(["HERO","CARD"].find(role=>!media.some(m=>m.active!==false&&m.role===role))||"GALLERY");
+  const payload={nuiteePhotoKey:photo.key,...(link?{roomLink:link,physicalRoom:true}:{})};
+  media.push(mediaWithLibraryAsset({payload,sortOrder:(media.length+1)*10,caption:photo.caption,credit:"Nuitée",
+    altText:photo.caption||asset.altText||next.record.name},role,asset));
+  return true;
+}
+
+
+function NuiteePhotoPreview({photo,alt}){
+  const [failed,setFailed]=useState(false);
+  if(failed)return html`<span className="nt-no-photo">Preview unavailable</span>`;
+  return html`<img loading="lazy" referrerPolicy="no-referrer" src=${photo.url} alt=${photo.caption||alt} onError=${()=>setFailed(true)}/>`;
+}
+function NuiteePropertyImport({draft,makeId,apply,geography}){
+  const [open,setOpen]=useState(false),[id,setId]=useState(""),[preview,setPreview]=useState(null);
+  const [selected,setSelected]=useState(new Set()),[busy,setBusy]=useState(""),[message,setMessage]=useState("");
+  const [report,setReport]=useState(null),dialog=useRef(null),lock=useRef(false),stop=useRef(false);
+  const rec=draft.record,d=rec.details||{};
+  const fields=preview?nuiteeChanges(draft,preview):[];
+  const rooms=preview?nuiteeRooms(d,preview):[];
+  const existing=preview?new Map(rooms.map(r=>[r.id,d.rooms?.[r.index]?.id])):new Map();
+  const photos=(preview?.photos||[]).map((p,i)=>({...p,path:"photo:"+i})).filter(p=>
+    !(draft.media||[]).some(m=>m.payload?.nuiteePhotoKey===p.key&&roomMediaLink(m)===(p.room?existing.get(p.room):"")));
+  const available=photos.filter(p=>!p.room||selected.has("room:"+p.room));
+  const chosen=available.filter(p=>selected.has(p.path));
+  const toggle=(path,checked)=>setSelected(old=>{const next=new Set(old);if(checked)next.add(path);else next.delete(path);return next;});
+  const photoLimit=Math.max(0,Math.min(50,80-(draft.media||[]).length));
+  const pickPhotos=(all)=>setSelected(old=>{
+    const next=new Set([...old].filter(x=>!x.startsWith("photo:")));
+    if(all)available.slice(0,photoLimit).forEach(p=>next.add(p.path));
+    return next;
+  });
+  const photoCount=chosen.length;
+  const display=(value,path)=>Array.isArray(value)?value.join(path==="rating"?" / ":", "):text(value);
+  function show(){
+    try{setId(nuiteePropertyLink(d).id);setMessage("");}catch(error){setMessage(error.message);setId("");}
+    setPreview(null);setOpen(true);dialog.current.showModal();
+  }
+  function close(){
+    if(lock.current)return;
+    dialog.current.close();setOpen(false);setPreview(null);setMessage("");
+  }
+  async function load(){
+    if(lock.current)return;
+    lock.current=true;setBusy("Checking hotel…");setMessage("");
+    try{
+      const hotelId=id.trim();
+      if(!/^lp[a-z0-9]{1,64}$/.test(hotelId))throw new Error("Enter a Nuitée hotel ID beginning with lowercase lp.");
+      nuiteePropertyLink(d,hotelId);
+      const result=await request("INVENTORY_V9_NUITEE_PROPERTY",{hotelId,id:rec.id,bundleRevision:draft.bundleRevision});
+      if(!result?.ok||result.hotelId!==hotelId)throw new Error("Could not verify the returned property.");
+      result.parent=nuiteeParent(rec,result.details,geography);
+      const changes=nuiteeChanges(draft,result),candidates=nuiteeRooms(d,result);
+      const next=new Set(changes.filter(r=>r.empty).map(r=>r.path));
+      for(const r of candidates)if(r.suggest)next.add("room:"+r.id);
+      let count=0;
+      for(const [i,p] of result.photos.entries()){
+        if(count>=photoLimit||p.room&&!next.has("room:"+p.room))continue;
+        const link=p.room?d.rooms?.[candidates.find(r=>r.id===p.room)?.index]?.id:"";
+        if((draft.media||[]).some(m=>m.payload?.nuiteePhotoKey===p.key&&roomMediaLink(m)===link))continue;
+        next.add("photo:"+i);count++;
+      }
+      setPreview(result);setSelected(next);
+    }catch(error){setMessage(error.message||"Hotel lookup failed.");}
+    finally{lock.current=false;setBusy("");}
+  }
+  async function run(){
+    if(lock.current||photoCount>photoLimit)return;
+    lock.current=true;stop.current=false;setBusy("Preparing hotel…");setMessage("");
+    try{
+      const {next,links,changes}=nuiteeDraft(draft,preview,selected,makeId);
+      const assets=new Map(),failed=[];
+      let added=0,done=0;
+      // Transfer in bounded pairs. Apply finished assets in supplier order.
+      for(let i=0;i<chosen.length&&!stop.current;i+=2){
+        const pair=chosen.slice(i,i+2);
+        setBusy("Copying photos · "+done+" of "+chosen.length);
+        const reads=pair.map(p=>{
+          if(!assets.has(p.key))assets.set(p.key,request("INVENTORY_V9_NUITEE_PHOTO",{ticket:p.ticket})
+            .then(r=>{if(r?.key!==p.key||!r.asset?.publicUrl)throw new Error("Image could not be verified.");return r.asset;}));
+          return assets.get(p.key);
+        });
+        const results=await Promise.allSettled(reads);
+        results.forEach((r,j)=>{
+          const p=pair[j];done++;
+          if(r.status==="rejected"){failed.push((p.caption||"Photo "+done)+" · "+(r.reason?.message||"Copy failed."));return;}
+          if(addNuiteePhoto(next,p,links,r.value))added++;
+        });
+      }
+      if(done<chosen.length)failed.push((chosen.length-done)+" photos skipped after stopping.");
+      setReport({changes:changes.length,rooms:links.size,added,failed});
+      const matched=preview.parent&&selected.has("localParent");
+      apply(matched?withCanonicalParent(next,preview.parent.id,geography):next,changes);
+      lock.current=false;close();
+    }catch(error){setMessage(error.message||"Unable to prepare this property.");}
+    finally{lock.current=false;setBusy("");}
+  }
+  const idHint=(d.channels||[]).find(ch=>ch.provider==="NUITEE"&&ch.active!==false)?.propId;
+  return html`<section className="nt-import">
+    <div className="paneltitle"><span>Nuitée ${idHint?"· "+idHint:""}</span>
+      <button type="button" className="btn small primary" disabled=${rec.status==="ARCHIVED"} onClick=${show}>${idHint?"Refresh from Nuitée":"Import from Nuitée"}</button></div>
+    ${report?html`<div role="status" className=${report.failed.length?"notice warn":"notice"}>
+      Draft updated. Fields · ${report.changes} / Rooms linked · ${report.rooms} / Photos added · ${report.added}.
+      Review the location, rooms and collection before saving. ${report.failed.length?html`<details open><summary>Photos needing review</summary>
+        ${report.failed.map((s,i)=>html`<p key=${i}>${s}</p>`)}Refresh to retry missing photos.</details>`:null}</div>`:null}
+    <dialog ref=${dialog} className="nt-modal" aria-labelledby="nt-title" onCancel=${e=>{e.preventDefault();close();}}>
+      ${open?html`<div className="nt-layout">
+        <div className="nt-head"><h2 id="nt-title">Import from Nuitée</h2>
+          <button type="button" className="btn small" disabled=${!!busy} onClick=${close}>Close</button></div>
+        <div className="nt-scroll">
+        ${!preview?html`<form onSubmit=${event=>{event.preventDefault();load();}}>
+          <label>Nuitée hotel ID<input className="input" autoFocus required value=${id} disabled=${!!busy} placeholder="lp…" onChange=${e=>setId(e.target.value)}/></label>
+          <p>Use the exact hotel ID from Nuitée. Checking details uses one search from your monthly allowance.</p>
+          <button type="submit" className="btn primary" disabled=${!!busy||!id.trim()}>Load hotel</button>
+        </form>`:html`<div>
+          <div className="nt-property">
+            ${preview.photos[0]?html`<${NuiteePhotoPreview} photo=${preview.photos[0]} alt=${preview.name}/>`:null}
+            <div><strong>${preview.name}</strong>${preview.hotelId} · ${preview.mode}
+              <p>${[preview.details.address,preview.details.postalCode,preview.details.city,preview.details.countryName].filter(Boolean).join(", ")}</p>
+              <small>Rooms · ${rooms.length}  /  Photos · ${preview.photos.length}</small></div>
+          </div>
+          ${rec.name?html`<p>Linking to <b>${rec.name}</b> ${rec.code}. Confirm the same property and street address before continuing.</p>`:null}
+          <p>Empty fields are selected. Select an existing value to replace it. Your collection, translations and sales rules stay unchanged.</p>
+          <details><summary>Hotel details · ${fields.filter(f=>selected.has(f.path)).length} selected</summary>
+            ${fields.length?fields.map(f=>html`<label className="nt-choice" key=${f.path}>
+              <input type="checkbox" checked=${selected.has(f.path)} disabled=${!!busy} onChange=${e=>toggle(f.path,e.target.checked)}/>
+              <span><b>${f.label}</b>${!f.empty?html`<small>Current · ${display(f.old,f.path)}</small>`:null}
+                <span>${display(f.value,f.path)}</span></span></label>`):html`<p>Hotel fields match.</p>`}
+          </details>
+          <details><summary>Rooms · ${rooms.filter(r=>selected.has("room:"+r.id)).length} of ${rooms.length}</summary>
+            <p>Existing room values stay in place. Check a matching local room to link it. No rates or selling configurations are created.</p>
+            ${rooms.map(r=>html`<label className="nt-choice" key=${r.id}>
+              <input type="checkbox" checked=${selected.has("room:"+r.id)} disabled=${r.blocked||!!busy} onChange=${e=>toggle("room:"+r.id,e.target.checked)}/>
+              <span><b>${r.fields.name}</b> · ${r.blocked?"Ambiguous match, review manually":r.index<0?"New room":"Existing room"}
+              <small>${[r.fields.bedType,r.fields.maxGuests?"Up to "+r.fields.maxGuests+" guests":"",r.fields.description].filter(Boolean).join(" · ")}</small></span></label>`)}
+          </details>
+          <details open><summary>Photos · ${photoCount} of ${available.length} new</summary>
+            <p>Selected images are copied to the public Asset Library immediately on import. Only use images approved for SKANDI. Batch limit · ${photoLimit} photos.</p>
+            <div className="toolbar"><button type="button" className="btn small" onClick=${()=>pickPhotos(true)} disabled=${!!busy}>Select up to ${photoLimit}</button>
+            <button type="button" className="btn small" onClick=${()=>pickPhotos(false)} disabled=${!!busy}>Clear photos</button></div>
+            <div className="nt-gallery">${available.map(p=>html`<label key=${p.path}><${NuiteePhotoPreview} photo=${p} alt=${preview.name}/>
+              <input type="checkbox" checked=${selected.has(p.path)} disabled=${!!busy} onChange=${e=>toggle(p.path,e.target.checked)}/>
+              ${p.room?rooms.find(r=>r.id===p.room)?.fields.name:p.caption||"Hotel"}</label>`)}</div>
+          </details>
+          ${preview.skippedPhotos||preview.skippedRooms?html`<p className="notice warn">Outside supported fields, hosts or size limits · ${preview.skippedRooms} rooms and ${preview.skippedPhotos} photos omitted.</p>`:null}
+        </div>`}
+        </div>
+        <div className="nt-footer">
+          ${message?html`<p role="alert" className="notice bad">${message}</p>`:null}
+          ${preview&&!busy?html`<p className="nt-count">Fields · ${fields.filter(f=>selected.has(f.path)).length} / Rooms · ${rooms.filter(r=>selected.has("room:"+r.id)).length} / Public photos · ${photoCount}</p>`:null}
+          ${busy?html`<span role="status">${busy}</span>`:null}
+          ${preview?html`<div className="toolbar">
+            ${busy?html`<button className="btn" type="button" onClick=${()=>{stop.current=true}}>Stop after current photos</button>`:
+              html`<button className="btn" type="button" onClick=${()=>{setPreview(null);setMessage("")}}>Change ID</button>
+                <button type="button" className="btn primary" disabled=${photoCount>photoLimit} onClick=${run}>${photoCount>photoLimit?"Select fewer photos":"Import into editor"}</button>`}
+          </div>`:null}
+        </div>
+      </div>`:null}
+    </dialog>
+  </section>`;
+}
+
 
 function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,initialField,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>{
@@ -10611,14 +10929,20 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const knownFacility=value=>facilityGroups.some(group=>group.items.some(name=>facilityKey(name)===facilityKey(value)));
   const published=rec.status==="PUBLISHED";
   const locName=(id)=>((boot.records||[]).find(x=>x.id===id)?.name)||"";
+  const renderNuitee=()=>boot.nuiteePropertyImport===true?html`<${NuiteePropertyImport} draft=${draft} makeId=${newId} geography=${geography}
+    apply=${(next,changes)=>{
+      setDraft(next);setValidation(null);
+      if(changes.some(c=>c.path.startsWith("en.")))setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));
+    }}/>`:null;
   const renderMaster=()=>html`<div className="card panel">
+    ${renderNuitee()}
     <${PDSection} title="Property details" first=${true}>
       <div className="formgrid three">
         <div><${PDField} label="System Code" value=${rec.code} onChange=${v=>update("code",v)} help="Unique property code"/></div>
         <div><${PDField} label="Hotel name" value=${rec.name} onChange=${v=>update("name",v)}/></div>
         <${PDField} label="Brand" value=${brand?.name||d.brand||""} disabled=${true} help="Select the hotel chain under Related inventory."/>
         <${PDField} label="Property Type" type="select" options=${ENUM.propertyType} value=${d.propertyType||""} onChange=${v=>setDetails("propertyType",v)}/>
-        <div ...${point("catalog.partnerTier")}><${PDField} label="Catalog collection tier" type="select" options=${[{value:"",label:"None"},...["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()})),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${catalog.catalogType==="SKANDI_COLLECTION"?hotelTierForDisplay("",catalog.partnerTier):""} onChange=${v=>setCatalog("partnerTier",v)}/></div>
+        <div ...${point("catalog.partnerTier")}><${PDField} label="Catalog collection tier" help="Optional SKANDI Collection placement." type="select" options=${[{value:"",label:"None"},...["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()})),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${catalog.catalogType==="SKANDI_COLLECTION"?hotelTierForDisplay("",catalog.partnerTier):""} onChange=${v=>setCatalog("partnerTier",v)}/></div>
         <${PDField} label="Settlement Currency" type="select" options=${[{value:"",label:"Not recorded"},...ENUM.currency]} value=${rec.commercial?.currency||""} onChange=${v=>update("commercial.currency",v)}/>
         <${PDField} label="URL Slug" value=${rec.slug||""} onChange=${v=>update("slug",v)} help="Blank = generated from the hotel name"/>
         <${PDField} label="Public ID" value=${rec.publicId||""} disabled=${true} help="Assigned by SKANDI TRAVELS"/>
@@ -10667,6 +10991,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const renderRooms=()=>html`<${HotelRoomWorkspace} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast} catalog=${catalog} update=${update} editDetailRow=${editDetailRow}
     editPhysicalRoomCode=${editPhysicalRoomCode} appendDetailRow=${appendDetailRow} dropDetailRow=${dropDetailRow} makeId=${newId}/>`;
   const renderChannels=()=>html`<div className="card panel ic-record-workspace" ...${point(fieldFocus)}>
+    ${renderNuitee()}
     <${HotelDistributionInspector} record=${rec}/>
     ${rec.id&&openRelated?html`<button type="button" className="btn small" disabled=${dirty} onClick=${()=>openRelated({id:rec.id,type:"HOTEL",section:"dated"})}>Open dated room allotments</button>${dirty?html`<small>Save changes before opening dated allotments.</small>`:null}`:null}
     <${NuiteeUsage}/>
