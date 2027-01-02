@@ -3877,3 +3877,16 @@ main.ec { margin:0 auto;max-width:1500px;padding-bottom:36px }
   .ec .se-tools { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .ec .se-tools button { width:100%;justify-self:center;font-size:13px }
 }
+
+/* Recruiting work lists share the existing HR form and control styles. */
+.rf-box,.rf-studio fieldset{min-width:0;border:1px solid #d7deea;background:#fff;color:#1d2244;border-radius:12px;padding:16px;margin:0 0 14px;overflow-wrap:anywhere}
+.rf-studio legend,.rf-box h3{font-size:16px;font-weight:650;margin:0 0 10px;color:#1d2244}
+.rf-box p,.rf-studio p,.rf-copy{font-size:14px;line-height:1.55}
+.rf-copy{white-space:pre-wrap;overflow-wrap:anywhere;max-height:46vh;overflow:auto;margin:12px 0}
+.rf-queue{display:grid;gap:8px;margin:12px 0;min-width:0}
+.rf-queue button.secondary-button{height:auto;min-height:44px;justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.rf-studio details,.rf-box details{padding:10px 0;border-top:1px solid #e1e7ed}
+.rf-studio summary,.rf-box summary{cursor:pointer;font-weight:600}
+.rf-studio [disabled] :is(input,select,textarea){color:#1d2244;opacity:1;-webkit-text-fill-color:#1d2244}
+@media(max-width:680px){.rf-studio .hr-form-grid,.rf-box .hr-form-grid,#careerInterviewForm .hr-form-grid{grid-template-columns:minmax(0,1fr)}
+.rf-studio fieldset,.rf-box{padding:12px}.rf-studio .hr-action-row{flex-wrap:wrap}.rf-studio :is(input,textarea,select),#careerInterviewForm :is(input,textarea,select){font-size:16px;min-width:0}}

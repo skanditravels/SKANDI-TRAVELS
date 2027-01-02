@@ -4,6 +4,7 @@
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
   getPublicCareerDataCore,
+  respondToInterviewCore,
   prepareCareerApplicationUploadsCore,
   submitCareerApplicationCore,
   requestApplicantPortalCodeCore,
@@ -20,6 +21,7 @@ import {
 
 const anyone = fn => webMethod(Permissions.Anyone, fn);
 
+export const respondToInterview = anyone(respondToInterviewCore);
 export const getPublicCareerData = anyone(getPublicCareerDataCore);
 export const prepareCareerApplicationUploads = anyone(prepareCareerApplicationUploadsCore);
 export const submitCareerApplication = anyone(submitCareerApplicationCore);

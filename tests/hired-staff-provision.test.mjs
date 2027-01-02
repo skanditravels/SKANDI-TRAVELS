@@ -27,21 +27,21 @@ function harness(options={}) {
   return {run:c.run,plan:c.plan,state:()=>({candidate,agent,created,patches,lastCreate,automationRuns}),candidate:()=>candidate};
 }
 test('Hired creates a staff account and stores the member ID only in the backend candidate record',async()=>{
-  const h=harness();const result=await h.run({id:'candidate-1',status:'hired',staffEmail:'ada@company.test'});
+  const h=harness();const result=await h.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42',staffEmail:'ada@company.test'});
   assert.equal(h.state().created,1);assert.equal(h.state().candidate.wix_member_id,'wix-new');assert.equal(result.candidate.wix_member_id,undefined);assert.equal(result.candidate.payload.nested.wixMemberId,undefined);assert.equal(result.employee.skId,'SK1234');
-  await h.run({id:'candidate-1',status:'hired',staffEmail:'ada@company.test'});assert.equal(h.state().created,1);assert.equal(h.state().automationRuns,1);
+  await h.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42',staffEmail:'ada@company.test'});assert.equal(h.state().created,1);assert.equal(h.state().automationRuns,1);
 });
 test('Hired requires HR rights and a matching existing member account',async()=>{
-  const denied=harness({denyHr:true});await assert.rejects(denied.run({id:'candidate-1',status:'hired',staffEmail:'ada@company.test'}),/HR_MANAGE/);assert.equal(denied.state().created,0);
-  const existing=harness({memberEmail:'ada@example.test',memberId:'wix-existing'});await assert.rejects(existing.run({id:'candidate-1',status:'hired',staffEmail:'ada@company.test'}),/different email/);assert.equal(existing.state().created,0);
+  const denied=harness({denyHr:true});await assert.rejects(denied.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42',staffEmail:'ada@company.test'}),/HR_MANAGE/);assert.equal(denied.state().created,0);
+  const existing=harness({memberEmail:'ada@example.test',memberId:'wix-existing'});await assert.rejects(existing.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42',staffEmail:'ada@company.test'}),/different email/);assert.equal(existing.state().created,0);
 });
 test('Hired plans the corporate email while using the candidate email for Wix sign-in',async()=>{
-  const h=harness(); const result=await h.run({id:'candidate-1',status:'hired'});
+  const h=harness(); const result=await h.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42'});
   assert.equal(h.state().lastCreate.corporateEmail,'ada.jones@skanditravels.com');
   assert.equal(h.state().lastCreate.personalEmail,'ada@example.test');
   assert.equal(h.state().lastCreate.wixLoginEmail,'ada@example.test');
   assert.equal(result.candidate.payload.staffOnboarding.workspaceProvisioningStatus,'PLANNED');
-  await h.run({id:'candidate-1',status:'hired'}); assert.equal(h.state().created,1);
+  await h.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42'}); assert.equal(h.state().created,1);
 });
 test('corporate names normalize European characters and reject names that cannot be represented',()=>{
   const h=harness(); assert.equal(h.plan('Åsa','Østergård'),'asa.ostergard@skanditravels.com');
@@ -50,14 +50,20 @@ test('corporate names normalize European characters and reject names that cannot
 });
 test('a planned address already assigned to another employee does not create a new account',async()=>{
   const h=harness({agent:{id:'other',corporate_email_address:'ada.jones@skanditravels.com',payload:{successFactors:{recruitingApplicantId:'other'}}}});
-  await assert.rejects(h.run({id:'candidate-1',status:'hired'}),/already assigned/);assert.equal(h.state().created,0);
+  await assert.rejects(h.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42'}),/already assigned/);assert.equal(h.state().created,0);
 });
 test('a failed account creation never marks the candidate hired; ordinary stages do not create accounts',async()=>{
-  const failed=harness({createFails:true});await assert.rejects(failed.run({id:'candidate-1',status:'hired',staffEmail:'ada@company.test'}),/CREATE_FAILED/);assert.equal(failed.state().candidate.status,'dgr');
+  const failed=harness({createFails:true});await assert.rejects(failed.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42',staffEmail:'ada@company.test'}),/CREATE_FAILED/);assert.equal(failed.state().candidate.status,'dgr');
   const normal=harness();await normal.run({id:'candidate-1',status:'interview'});assert.equal(normal.state().candidate.status,'interview');assert.equal(normal.state().created,0);
 });
 test('a failed automation acknowledgement does not undo a completed hire',async()=>{
-  const h=harness({automationFails:true});const result=await h.run({id:'candidate-1',status:'hired'});
+  const h=harness({automationFails:true});const result=await h.run({id:'candidate-1',status:'hired',exceptionReference:'Approved manual hire HR-42'});
   assert.equal(h.state().candidate.status,'hired');assert.equal(result.hireAutomation.state,'unconfirmed');assert.equal(h.state().automationRuns,1);
 });
 
+
+test('a manual hire without an HR approval reference cannot create staff',async()=>{
+  const h=harness();
+  await assert.rejects(h.run({id:'candidate-1',status:'hired'}),e=>e.code==='HR_MANUAL_HIRE_EVIDENCE');
+  assert.equal(h.state().created,0);
+});
