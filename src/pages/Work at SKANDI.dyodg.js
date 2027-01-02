@@ -7,6 +7,7 @@ import { local } from "wix-storage-frontend";
 import wixLocationFrontend from "wix-location-frontend";
 import {
   getPublicCareerData,
+  respondToInterview,
   prepareCareerApplicationUploads,
   submitCareerApplication,
   requestApplicantPortalCode,
@@ -59,7 +60,9 @@ function initialRouteState() {
 }
 
 async function sendPublicData() {
-  send("CAREERS_DATA", await getPublicCareerData());
+  const language=emailLanguage();
+  try {send("CAREERS_DATA",{...await getPublicCareerData({language}),language});}
+  catch {send("CAREERS_LIST_UNAVAILABLE",{language});}
 }
 
 // The same preference used by the global site header. It has no authority
@@ -109,6 +112,7 @@ $w.onReady(async () => {
     const payload = message.payload || {};
     const mutationTypes = new Set([
       "CAREERS_UPLOAD_PREPARE",
+      "APPLICANT_INTERVIEW_RESPONSE",
       "CAREERS_APPLY",
       "APPLICANT_PORTAL_REQUEST_CODE",
       "APPLICANT_PORTAL_LOGIN",
@@ -146,6 +150,10 @@ $w.onReady(async () => {
           await sendPublicData();
           return;
 
+        case "APPLICANT_INTERVIEW_RESPONSE":
+          await respondToInterview(payload);
+          await refreshPortal(payload.sessionToken);
+          return;
         case "APPLICANT_PORTAL_REQUEST_CODE":
           send("APPLICANT_PORTAL_CODE_RESULT", await requestApplicantPortalCode({ ...payload, language: emailLanguage() }));
           return;

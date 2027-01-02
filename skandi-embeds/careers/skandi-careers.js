@@ -142,7 +142,28 @@ function renderJobFilters(){
   options($("typeFilter"),unique(state.jobs.map(j=>j.contractType)),"All contract types");
   options($("levelFilter"),unique(state.jobs.map(j=>j.level)),"All levels");
 }
+let jobsLoaded=false,listTimeout=null;
+function listUnavailable(){
+  if(jobsLoaded)return;
+  clearTimeout(listTimeout);
+  $("searchMeta").textContent="We couldn’t load current vacancies.";
+  $("jobList").innerHTML=`<button class="btn secondary" type="button" id="retryVacancies">Retry loading jobs</button>`;
+  $("retryVacancies").onclick=()=>loadPositions("CAREERS_REFRESH");
+}
+function loadPositions(type){
+  clearTimeout(listTimeout);
+  $("searchMeta").textContent="Loading current positions…";
+  $("jobList").replaceChildren();
+  listTimeout=setTimeout(listUnavailable,12000);
+  post(type,{version:VERSION});
+}
+window.addEventListener("skandi:market-change",event=>{
+  if(!jobsLoaded)return;
+  jobsLoaded=false;
+  loadPositions("CAREERS_REFRESH");
+});
 function renderJobs(){
+  if(!jobsLoaded)return;
   const rows=filteredJobs();
   $("statOpen").textContent=state.jobs.length;
   $("statBases").textContent=unique(state.jobs.map(j=>j.location)).length;
@@ -151,6 +172,7 @@ function renderJobs(){
     ?`${rows.length} current role${rows.length===1?"":"s"}`
     :`${rows.length} matching role${rows.length===1?"":"s"}`;
 
+  if(/^sv/i.test(document.documentElement.lang))$("searchMeta").textContent=`${rows.length} lediga jobb`;
   $("jobList").innerHTML=rows.length?rows.map(job=>`
     <button class="job" type="button" data-job="${esc(job.positionId)}">
       <span>
@@ -165,7 +187,7 @@ function renderJobs(){
       </span>
       <span class="job-arrow" aria-hidden="true">→</span>
     </button>
-  `).join(""):`<div class="status">No published positions match the current filters.</div>`;
+  `).join(""):`<div class="status">${(state.jobs.length?"No published positions match the current filters.":"There are no open positions right now.")}</div>`;
   requestHeight();
 }
 function openJob(positionId){
@@ -296,6 +318,7 @@ async function uploadPreparedFiles(payload){
       startDate:$("startDate").value,
       motivation:$("motivation").value.trim(),
       source:$("source").value,
+      talentPool:$("poolConsent").checked,
       consent:$("applicationConsent").checked===true,
       uploads:uploads.map(upload=>({uploadId:upload.uploadId,kind:upload.kind}))
     }});
@@ -315,6 +338,28 @@ function setPortalTab(tab){
   });
   requestHeight();
 }
+function interviewPanel(item){
+  return (item.interviews||[]).map(i=>`<section class="career-interview">
+    <strong>${esc(i.type)} · ${esc(new Date(i.scheduledAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}))} (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)})</strong>
+    <p>${esc(i.place)} · ${esc(i.duration)} min</p>
+    <p>${i.response==="CONFIRMED"?"Confirmed":i.response==="RESCHEDULE"?"Change requested. Await a new invitation.":"Please confirm your availability."}</p>
+    <button type="button" class="btn small" data-interview="CONFIRMED" data-id="${esc(i.id)}">Confirm</button>
+    <button type="button" class="btn secondary small" data-interview="calendar" data-id="${esc(i.id)}">Add to calendar</button>
+    <label>Alternative dates, times and time zone<input type="text" maxlength="500"></label>
+    <button type="button" class="btn secondary small" data-interview="RESCHEDULE" data-id="${esc(i.id)}">Request another time</button>
+  </section>`).join("");
+}
+function calendarFile(i){
+  const stamp=t=>new Date(t).toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
+  const safe=x=>String(x).replace(/\\/g,"\\\\").replace(/[\r\n]+/g," ").replace(/[,;]/g,"\\$&");
+  const start=Date.parse(i.scheduledAt);
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SKANDI//Careers//EN","BEGIN:VEVENT","UID:"+safe(i.id)+"@skanditravels.com",
+    "DTSTAMP:"+stamp(Date.now()),"DTSTART:"+stamp(start),"DTEND:"+stamp(start+i.duration*60000),"SUMMARY:SKANDI - "+safe(i.type),
+    "LOCATION:"+safe(i.place),"END:VEVENT","END:VCALENDAR",""];
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/calendar;charset=utf-8"}));
+  link.download="SKANDI-interview.ics";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
+}
 function renderPortal(){
   const data=state.portalData||{},applicant=data.applicant||{};
   $("portalLoginState").classList.add("hidden");
@@ -328,6 +373,7 @@ function renderPortal(){
         <h3>${esc(item.positionTitle||"SKANDI opportunity")}</h3>
         <div class="meta">${esc([item.location,item.createdAt].filter(Boolean).join(" · "))}</div>
         <span class="pill">${esc(item.stage||item.status||"Application received")}</span>
+        ${interviewPanel(item)}
         ${Array.isArray(item.onboarding)&&item.onboarding.length?`<div class="status"><strong>Onboarding progress</strong>${item.onboarding.map(task=>`<p>${esc(task.title)} — ${esc(task.status)}</p>`).join("")}</div>`:""}
       </article>`).join("")}</div>`
     :`<div class="status">No applications were found for this applicant session.</div>`;
@@ -540,6 +586,17 @@ function resetSignature(){
 
 /* ---------- controls ---------- */
 document.addEventListener("click",event=>{
+  const interview=event.target.closest("[data-interview]");
+  if(interview&&state.sessionToken){
+    const item=state.portalData?.applications?.flatMap(a=>a.interviews||[]).find(i=>i.id===interview.dataset.id);
+    if(!item)return;
+    const status=interview.dataset.interview;
+    if(status==="calendar")return calendarFile(item);
+    const availability=interview.closest("section").querySelector("input").value.trim();
+    if(status==="RESCHEDULE"&&!availability)return toast("Add alternate times and your time zone.",true);
+    post("APPLICANT_INTERVIEW_RESPONSE",{sessionToken:state.sessionToken,id:item.id,revision:item.revision,status,availability});
+    return;
+  }
   const viewButton=event.target.closest("[data-open-view]");
   if(viewButton){setHubView(viewButton.dataset.openView);return}
 
@@ -628,7 +685,11 @@ window.addEventListener("message",event=>{
     return;
   }
 
+  if(message.type==="CAREERS_LIST_UNAVAILABLE"){listUnavailable();return;}
   if(message.type==="CAREERS_DATA"){
+
+    clearTimeout(listTimeout);
+    jobsLoaded=true;
     state.jobs=Array.isArray(payload.positions)?payload.positions:[];
     state.settings=payload.settings||{};
     renderJobFilters();
@@ -643,6 +704,7 @@ window.addEventListener("message",event=>{
 
   if(message.type==="CAREERS_APPLICATION_RESULT"){
     showLoading(false);
+    $("poolConsent").checked=false;
     closeApply();
     toast(payload.message||"Application received.");
     if($("email").value)$("careerApplicantLoginEmail").value=$("email").value;
@@ -738,7 +800,7 @@ if("ResizeObserver"in window)new ResizeObserver(requestHeight).observe(document.
 else window.addEventListener("resize",requestHeight);
 
 setupSignaturePad();
-post("CAREERS_READY",{version:VERSION});
+loadPositions("CAREERS_READY");
 requestHeight();
 
 })();

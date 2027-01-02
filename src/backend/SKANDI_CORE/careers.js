@@ -11,6 +11,7 @@ import {
 } from "backend/SKANDI_CORE/supabaseServer";
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "crypto";
 
+import { vacancyStatus } from "backend/SKANDI_CORE/recruitingWorkflow";
 import { notifyApplicationRecorded, notifyApplicantChallenge } from "backend/SKANDI_CORE/automationEmailEvents";
 
 export const CAREERS_VERSION = "B-011.1";
@@ -182,23 +183,25 @@ async function audit(action, entityId, payload = {}) {
   } catch (_) {}
 }
 
-function publicPosition(row = {}) {
+function publicPosition(row = {},language="en") {
   const payload = obj(row.payload);
-  const status = upper(first(payload.status, row.active === false ? "ARCHIVED" : "PUBLISHED"), 80);
-  if (row.active === false || ["DRAFT", "ARCHIVED", "HIDDEN", "SUSPENDED", "CLOSED"].includes(status)) return null;
+  const status=vacancyStatus(row);
+  if(status!=="PUBLISHED")return null;
+  const lang=lower(language,5).slice(0,2);
+  const translation=obj(payload.translations?.[lang==="nb"?"no":lang]);
 
   return {
     id: clean(row.id, 100),
     positionId: clean(first(row.position_id, row.id), 160),
-    title: clean(row.title, 240),
+    title: clean(translation.title||row.title, 240),
     location: clean(first(payload.location, row.location), 240),
     category: clean(first(payload.category, payload.area, row.department), 180),
     contractType: clean(first(payload.contractType, payload.employmentType, row.employment_type), 120),
     level: clean(first(payload.level, payload.seniority), 120),
     workModel: clean(first(payload.workModel, payload.work_model), 120),
     deadline: clean(first(payload.deadline, payload.applicationDeadline), 40),
-    summary: clean(first(payload.summary, payload.shortDescription, row.description), 2200),
-    description: clean(row.description, 8000),
+    summary: clean(first(translation.description,payload.summary, payload.shortDescription, row.description), 2200),
+    description: clean(translation.description||row.description, 8000),
     salaryRange: clean(row.salary_range, 200),
     tags: list(payload.tags, 12, 100),
     responsibilities: list(first(payload.responsibilities, payload.whatYouWillDo), 30, 700),
@@ -236,13 +239,13 @@ async function activePositionRow(positionId) {
   return { row, mapped };
 }
 
-export async function getPublicCareerDataCore() {
+export async function getPublicCareerDataCore({language="en"}={}) {
   const [positionRows, settingsRows] = await Promise.all([
     select("career_positions", { select: "*", active: "eq.true", order: "created_at.desc", limit: "500" }),
     select("career_settings", { select: "setting_key,setting_value,payload,updated_at", order: "updated_at.desc", limit: "50" })
   ]);
 
-  const positions = positionRows.map(publicPosition).filter(Boolean);
+  const positions = positionRows.map(row=>publicPosition(row,language)).filter(Boolean);
 
   return {
     ok: true,
@@ -397,7 +400,7 @@ export async function submitCareerApplicationCore(input = {}) {
     fail("CAREERS_APPLICATION_CONSENT_REQUIRED", "Recruitment data consent is required.");
   }
 
-  const { mapped: position } = await activePositionRow(application.positionId);
+  const { mapped: position,row:opening } = await activePositionRow(application.positionId);
   const emailHash = sha(email);
   const verifiedUploads = [];
 
@@ -439,12 +442,15 @@ export async function submitCareerApplicationCore(input = {}) {
     resume_url: storageReference(cv.payload.bucket, cv.payload.storagePath),
     cover_letter_url: cover ? storageReference(cover.payload.bucket, cover.payload.storagePath) : null,
     payload: {
+      ...(opening.payload?.review?.approvedBy?{applicationRequisition:opening.payload.requisition}:{}),
+      applicationLanguage:clean(application.language,10),
       positionTitle: position.title,
       preferredBase: clean(application.preferredBase, 180),
       earliestStartDate: clean(application.startDate, 40),
       motivation: clean(application.motivation, 8000),
       source: clean(application.source, 180),
       applicationFiles: fileSummary,
+      ...(application.talentPool===true?{talentPoolConsentAt:appliedAt}:{}),
       consentAt: appliedAt,
       appliedAt,
       sourceSystem: "SKANDI_CAREERS_HUB"
@@ -706,7 +712,7 @@ export async function getApplicantPortalDataCore(input = {}) {
   const applicantIds = candidateReferences(applications);
   const candidateFilter = `in.(${[...applicantIds].join(",")})`;
 
-  const [packetRows, documentRows, messageRows, onboardingRows] = await Promise.all([
+  const [packetRows, documentRows, messageRows, onboardingRows, interviews] = await Promise.all([
     select("career_document_packets", { select: "*", candidate_id: candidateFilter, order: "updated_at.desc", limit: "1000" }),
     select("career_documents", {
       select: "document_id,candidate_id,verification_status,payload,updated_at",
@@ -720,7 +726,8 @@ export async function getApplicantPortalDataCore(input = {}) {
       order: "created_at.desc",
       limit: "500"
     }),
-    select("career_onboarding_tasks",{select:"candidate_id,task_name,status,payload",candidate_id:candidateFilter,order:"created_at.asc",limit:"1000"})
+    select("career_onboarding_tasks",{select:"candidate_id,task_name,status,payload",candidate_id:candidateFilter,order:"created_at.asc",limit:"1000"}),
+    select("career_interviews",{select:"id,candidate_id,interview_type,scheduled_at,status,updated_at,payload",candidate_id:candidateFilter,status:"eq.SCHEDULED",scheduled_at:"gt."+new Date().toISOString(),order:"scheduled_at.asc",limit:100})
   ]);
 
   const relatedPackets = packetRows.filter(row => applicantIds.has(clean(row.candidate_id, 160)));
@@ -747,6 +754,10 @@ export async function getApplicantPortalDataCore(input = {}) {
     applicant,
     applications: applications.map(row => ({
       ...applicantApplication(row,positionMap),
+      interviews:/^(rejected|withdrawn|hired)$/i.test(row.status)?[]:interviews.filter(i=>i.candidate_id===row.id&&i.payload?.invitation).map(i=>({
+        id:i.id,revision:i.updated_at,type:clean(i.interview_type,80),scheduledAt:i.scheduled_at,
+        duration:Number(i.payload.duration)||45,place:clean(i.payload.place,500),response:clean(i.payload.response?.status,32)
+      })),
       onboarding:upper(row.status,40)==="HIRED"?onboardingRows.filter(task=>candidateReferences([row]).has(clean(task.candidate_id,160))&&obj(task.payload).applicantVisible===true).map(task=>({title:clean(task.task_name,180),status:clean(task.status,40)})):[]
     })),
     documentRequests: relatedPackets.map(row =>
@@ -755,6 +766,23 @@ export async function getApplicantPortalDataCore(input = {}) {
     messages,
     generatedAt: new Date().toISOString()
   };
+}
+
+export async function respondToInterviewCore(input={}){
+  const {profile}=await requireCandidateProfile(input);
+  const id=clean(input.id,40),status=upper(input.status,30),availability=clean(input.availability,500);
+  if(!/^[a-f0-9-]{36}$/i.test(id)||!["CONFIRMED","RESCHEDULE"].includes(status)||status==="RESCHEDULE"&&!availability)
+    fail("INTERVIEW_RESPONSE_REQUIRED","Confirm or suggest alternate times with a time zone.");
+  const [interview]=await select("career_interviews",{id:"eq."+id,status:"eq.SCHEDULED",limit:1});
+  const [candidate]=interview?.payload?.invitation?await select("career_applicant_accounts",{select:"id,status",id:"eq."+interview.candidate_id,candidate_profile_id:"eq."+profile.id,limit:1}):[];
+  if(!candidate||/^(rejected|withdrawn|hired)$/i.test(candidate.status)||interview.updated_at!==input.revision||Date.parse(interview.scheduled_at)<=Date.now())
+    fail("INTERVIEW_UNAVAILABLE","Reopen the current interview invitation.",409);
+  const now=new Date().toISOString();
+  const saved=await patch("career_interviews",{id:"eq."+id,updated_at:"eq."+interview.updated_at,status:"eq.SCHEDULED"},
+    {payload:{...interview.payload,response:{status,availability:status==="RESCHEDULE"?availability:"",at:now}},updated_at:now});
+  if(!saved.length)fail("INTERVIEW_CHANGED","Refresh your applications before replying.",409);
+  await audit("INTERVIEW_RESPONSE",id,{status});
+  return {ok:true};
 }
 
 async function signedDocumentUrl(row = {}) {

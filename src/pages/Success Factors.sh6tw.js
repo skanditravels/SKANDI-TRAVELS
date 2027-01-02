@@ -455,7 +455,7 @@ async function handleMessage(type, payload) {
       return;
     }
     case "CAREERS_MOVE_CANDIDATE_STAGE": {
-      const result = await updateRecruitingCandidateStage({ id: payload.candidateId, status: payload.targetStage, staffEmail: payload.staffEmail, offerDetails:payload.offerDetails });
+      const result = await updateRecruitingCandidateStage({ id: payload.candidateId, status: payload.targetStage, staffEmail: payload.staffEmail, offerDetails:payload.offerDetails, exceptionReference:payload.exceptionReference });
       careerOk(result.hireAutomation ? hireResultMessage(result) : "Candidate stage updated.", result);
       return;
     }
@@ -482,9 +482,12 @@ async function handleMessage(type, payload) {
     case "CAREERS_SAVE_TRAINING_RECORD":
       careerOk("Training record saved.", await saveRecruitingTraining(payload.item || payload));
       return;
-    case "CAREERS_ISSUE_OFFER":
-      careerOk("Reviewed offer published to Applicant Portal. External email delivery is not asserted.",await issueRecruitingOffer(payload));
+    case "CAREERS_ISSUE_OFFER": {
+      const result=await issueRecruitingOffer(payload);
+      if(result.agreement)send("CAREERS_AGREEMENT",result);
+      else careerOk(result.message,result);
       return;
+    }
     case "CAREERS_PREPARE_ONBOARDING":
       careerOk("Onboarding plan prepared.", await prepareRecruitingOnboarding(payload));
       return;

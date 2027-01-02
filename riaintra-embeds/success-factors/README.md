@@ -1,5 +1,9 @@
 # success-factors
 
+## INFO / LOG · 2027-01-02 · Recruiting and hiring
+
+The active `/riaintra/home/success-factors` page retains `#staffHrEmbed`. Recruiting now has a work queue, requisition review, interview feedback, independent pay approval and role-specific onboarding. The current review and release workflow supersedes the earlier direct publish and offer issue actions. Historical source snapshots below remain for reference. See [release and staging checks](../../docs/recruiting/hiring-release.md). No live activation is implied.
+
 ## INFO / LOG · 2026-12-30 · Employee Central
 
 The active Success Factors page uses the existing #staffHrEmbed component and master page navigation at `/riaintra/home/success-factors`. Home, Spotlight, My Work, directory search, reporting lines, team activity, Admin Center and six Recruiting groups use the authenticated portal. The new EC_REQUEST and EC_RESULT messages carry a request ID. Approvals and workflow records require the reviewed staging change in `supabase/staging/employee_central.sql`. Keep the current receiver.

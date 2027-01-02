@@ -79,3 +79,7 @@ textarea.input{min-height:100px;padding:11px;resize:vertical}.input:focus,select
 .btn.small { font-size:11px; }
 .input,select,textarea { font-size:16px; }
 @media (max-width:760px) { .hero,.hero-inner { min-height:0; } .hero-inner { padding:64px 0 90px; } .hero-copy h1 { font-size:clamp(38px,11vw,60px); } }
+
+.career-interview{display:grid;gap:10px;justify-items:start;padding:16px 0;border-top:1px solid #d4dbea;overflow-wrap:anywhere}
+.career-interview label,.career-interview input{display:block;width:100%;min-width:0}
+.career-interview input{border:1px solid #b2bed1;border-radius:8px;padding:10px;font:inherit}
