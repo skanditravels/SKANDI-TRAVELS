@@ -61,6 +61,8 @@ grant execute on function public.consume_career_applicant_code(uuid,text) to ser
 create or replace function public.issue_career_offer(p_candidate_id uuid,p_expected_updated_at timestamptz,p_actor uuid,p_offer_details jsonb,p_deadline date,p_start_date date,p_body_html text)
 returns jsonb language plpgsql security invoker set search_path='' as $career$
 declare c public.career_applicant_accounts%rowtype;
+  opening public.career_positions%rowtype;
+  seats integer;
   doc_key text := 'OFFER-'||p_candidate_id::text;
   packet_key text := 'OFFER-PACKET-'||p_candidate_id::text;
   now_at timestamptz := clock_timestamp();
@@ -68,6 +70,35 @@ begin
   select * into c from public.career_applicant_accounts where id=p_candidate_id for update;
   if not found or c.updated_at is distinct from p_expected_updated_at or upper(c.status) in ('HIRED','REJECTED','WITHDRAWN') or c.payload#>>'{recruitingOffer,packetId}' is not null
     or p_deadline is null or p_deadline<current_date or p_start_date is null or p_actor is null or p_body_html is null or length(p_body_html)>30000 then return jsonb_build_object('ok',false); end if;
+  -- Lock the approved vacancy across reviewers. A signed offer reserves its
+  -- seat even after its deadline. Declined and expired unsigned offers do not.
+  if c.position_id is not null then
+    select * into opening from public.career_positions where position_id=c.position_id for update;
+    if found and opening.payload->'requisition' is not null then
+      if nullif(opening.payload#>>'{review,approvedBy}','') is null
+        or nullif(c.payload#>>'{offerReview,author}','') is null
+        or c.payload#>>'{offerReview,author}'=p_actor::text
+        or (c.payload#>>'{offerReview,deadline}')::date is distinct from p_deadline
+        or (c.payload#>>'{offerReview,startDate}')::date is distinct from p_start_date then
+          return jsonb_build_object('ok',false,'reason','REVIEW');
+      end if;
+      seats:=(opening.payload#>>'{requisition,headcount}')::integer;
+      if seats is null or seats<=(
+        select count(*) from public.career_applicant_accounts a
+        where a.position_id=c.position_id and a.id<>c.id and (
+          upper(a.status)='HIRED' or
+          (upper(a.status)='OFFER' and exists(
+            select 1 from public.career_documents d
+            where d.candidate_id=a.id::text and d.document_id=a.payload#>>'{recruitingOffer,documentId}'
+            and (upper(d.verification_status) in ('ACKNOWLEDGED','VERIFIED')
+              or (upper(d.verification_status)='REQUESTED' and (a.payload#>>'{recruitingOffer,acceptanceDeadline}')::date>=current_date))
+          ))
+        )
+      ) then return jsonb_build_object('ok',false,'reason','CAPACITY'); end if;
+    elsif c.payload#>'{offerReview,requisition}' is not null and c.payload#>'{offerReview,requisition}'<>'null'::jsonb then
+      return jsonb_build_object('ok',false,'reason','REVIEW');
+    end if;
+  end if;
   insert into public.career_documents(document_id,candidate_id,document_type,title,verification_status,requested_by_agent_user_id,payload,updated_at)
     values(doc_key,c.id::text,'EMPLOYMENT_OFFER','Offer of employment','REQUESTED',p_actor,jsonb_build_object('applicantVisible',true,'action','SIGN','bodyHtml',p_body_html,'acceptanceDeadline',p_deadline),now_at);
   insert into public.career_document_packets(packet_id,candidate_id,email,status,resend_count,created_by_agent_user_id,payload,updated_at)
@@ -109,6 +140,12 @@ begin
     and ((jsonb_array_length(doc_ids)>0 and (doc_ids ? x.document_id or doc_ids ? x.id::text)) or (jsonb_array_length(doc_ids)=0 and x.payload->>'applicantVisible'='true'))
     and upper(coalesce(x.verification_status,'')) not in ('ACKNOWLEDGED','VERIFIED','NOT_APPROVED','REJECTED')) into all_final;
   update public.career_document_packets set status=case when all_final then 'COMPLETED' else 'IN_PROGRESS' end,updated_at=now_at where id=p.id;
+  if p.payload->>'packetType'='EMPLOYMENT_OFFER' then
+    update public.career_applicant_accounts set
+      status=case when p_decision='NOT_APPROVED' then 'withdrawn' else status end,
+      payload=jsonb_set(payload,'{recruitingOffer,decision}',to_jsonb(p_decision)),
+      updated_at=now_at where id=c.id and payload#>>'{recruitingOffer,documentId}'=d.document_id;
+  end if;
   return jsonb_build_object('ok',true,'acknowledgementId',ack_id);
 end;
 $career$;

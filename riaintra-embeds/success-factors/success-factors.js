@@ -2302,7 +2302,7 @@
         const reports=teamOnly?team():state.directory.filter(p=>p.manager===focus?.skId);
         const company=canAccessHrModule("organization")&&portalState.hr.authorized!==false;
         const jobs=hasRecruitingAccess()?portalState.hr.recruiting?.jobPostings||[]:[];
-        const vacancies=jobs.filter(j=>j.active===true&&!/closed|archived|filled/i.test(j.status||j.payload?.status||""));
+        const vacancies=jobs.filter(j=>j.active===true&&/^published$/i.test(j.status||j.payload?.status||"PUBLISHED"));
         return title(teamOnly?"My Team":"Organization chart",row((teamOnly?btn("org","Org chart"):btn("center:"+me(),"Center on me"))+refresh()))+
           (teamOnly?"":`<div class="se-org">${manager?staff(manager)+icon("chevronDown",17):""}${focus?staff(focus,2):""}</div>`)+
           section("Direct reports ("+reports.length+")",route("directory","Company directory"))+
@@ -4231,17 +4231,20 @@
       return portalState.hr.recruiting.jobPostings.find(j=>j.position_id&&j.position_id===c.position_id);
     }
     function journey(c){
-      const q=jobOf(c)?.payload?.requisition;
+      const q=c.payload?.applicationRequisition||jobOf(c)?.payload?.requisition;
       return RECRUITING_STAGES.filter(([key])=>!q||!["sra","dgr"].includes(key)||q.checks?.includes(key.toUpperCase())||c.status?.toLowerCase()===key);
     }
     function rfNext(c){
+      if(c.payload?.recruitingOffer&&!canManageHrRecords())return "";
       const stage=(c.status||"applied").toLowerCase(),steps=journey(c);
       if(["rejected","withdrawn","hired"].includes(stage)||c.payload?.offerReview&&!c.payload.recruitingOffer)return "";
       const next=steps[steps.findIndex(([k])=>k===stage)+1];
       if(!next)return "";
       if(next[0]==="hired"&&c.payload?.recruitingOffer){
         const packet=portalState.hr.recruiting.documentPackets.find(p=>p.packet_id===c.payload.recruitingOffer.packetId);
-        if(packet?.status!=="COMPLETED")return "<span>Awaiting signed acceptance</span>";
+        const doc=portalState.hr.recruiting.documents.find(d=>d.document_id===c.payload.recruitingOffer.documentId);
+        if(["NOT_APPROVED","REJECTED"].includes(doc?.verification_status))return "<span>Offer declined</span>";
+        if(packet?.status!=="COMPLETED"||!["ACKNOWLEDGED","VERIFIED"].includes(doc?.verification_status))return "<span>Awaiting signed acceptance</span>";
       }
       return `<button class="primary-button" type="button" data-action="careers-move-stage" data-id="${escapeHtml(c.id)}" data-stage="${next[0]}">${next[0]==="offer"?"Prepare offer":"Move to "+escapeHtml(next[1])}</button>`;
     }
@@ -4250,7 +4253,9 @@
       if(!canManageHrRecords())return "";
       if(issued){
         const pkt=portalState.hr.recruiting.documentPackets.find(p=>p.packet_id===issued.packetId);
-        return `<p>Offer · ${escapeHtml(pkt?.status||"Review documents")} · deadline ${escapeHtml(issued.acceptanceDeadline)}</p>`;
+        const doc=portalState.hr.recruiting.documents.find(d=>d.document_id===issued.documentId);
+        const decision=doc?.verification_status;
+        return `<p>Offer · ${escapeHtml(["NOT_APPROVED","REJECTED"].includes(decision)?"Declined":decision==="ACKNOWLEDGED"?"Signed":pkt?.status||"Review documents")} · deadline ${escapeHtml(issued.acceptanceDeadline)}</p>`;
       }
       if(!review)return c.payload?.offerReturn?`<p>Returned · ${escapeHtml(c.payload.offerReturn.reason)}</p>`:"";
       return `<section class="rf-box"><h3>Review proposed terms</h3>
@@ -4292,7 +4297,7 @@
       return `<section class="rf-box">${offerStatus(c)}
         <p>${escapeHtml(c.payload?.motivation||"")}</p>
         <h3>Application history</h3><div class="hr-action-row">${related.map(a=>rfAction("profile",[a.payload?.positionTitle||a.position_id||a.applicant_id,a.status].join(" · "),a.id)).join("")}</div>
-        ${!/(hired|withdrawn|rejected)/i.test(c.status)?rfAction("schedule","Schedule interview",c.id):rfAction("plan","View onboarding",c.id)}
+        ${/^hired$/i.test(c.status)?rfAction("plan","View onboarding",c.id):!/withdrawn|rejected/i.test(c.status)?rfAction("schedule","Schedule interview",c.id):""}
         ${!/(hired|withdrawn|rejected|offer)/i.test(c.status)&&!c.payload?.offerReview?rfAction("reject","Decline application",c.id):""}
       </section>`;
     }
@@ -4337,7 +4342,10 @@
     }
 
     function renderRecruitingCandidates(recruiting) {
-      return renderRecordTable(recruiting.candidates, [
+      return `<label class="hr-field">Search applicants<input class="hr-input" type="search" id="rfSearch" placeholder="Name, vacancy, email or stage"></label><div id="rfMatches">`+rfCandidateRows(recruiting.candidates)+"</div>";
+    }
+    function rfCandidateRows(candidates){
+      return renderRecordTable(candidates, [
         ["Candidate", recordName],
         ["Applied for", ["positionApplied", "jobTitle", "jobName", "positionId"]],
         ["Stage", ["stage", "status"], "status"],
@@ -4378,7 +4386,7 @@
             <button class="secondary-button" type="button" data-action="careers-documents" data-id="${escapeHtml(id)}">Documents</button>
             <button class="secondary-button" type="button" data-action="careers-open-cv" data-id="${escapeHtml(id)}">CV</button>
             <button class="secondary-button" type="button" data-action="careers-open-cover" data-id="${escapeHtml(id)}">Cover letter</button>
-            ${canManageHrRecords() ? `<button class="secondary-button" type="button" data-action="careers-prepare-offer" data-id="${escapeHtml(id)}">New York offer editor</button><button class="secondary-button" type="button" data-action="careers-approved-offer" data-id="${escapeHtml(id)}">Local employment offer</button>` : ""}
+            ${canManageHrRecords()&&!candidate.payload?.offerReview&&!candidate.payload?.recruitingOffer&&!/hired|rejected|withdrawn/i.test(stage) ? `<button class="secondary-button" type="button" data-action="careers-prepare-offer" data-id="${escapeHtml(id)}">New York offer editor</button><button class="secondary-button" type="button" data-action="careers-approved-offer" data-id="${escapeHtml(id)}">Local employment offer</button>` : ""}
             ${canRetryHire ? `<button class="secondary-button" type="button" data-action="careers-retry-hire-automation" data-id="${escapeHtml(id)}">Retry hire automation</button>` : ""}
             <button class="secondary-button" type="button" data-action="careers-start-sra" data-id="${escapeHtml(id)}">Start SRA</button>
             ${rfNext(candidate)}
@@ -4885,9 +4893,10 @@
       const candidate = portalState.hr.recruiting.candidates.find(item => recruitingCandidateId(item) === String(id));
       if (!candidate) return;
       const prepared = recruitingOfferDrafts.has(String(id));
+      const requiresSignature=candidate.candidate_profile_id||candidate.payload?.recruitingOffer;
       openDialog({
         id:"candidate-hire", title:"Hire candidate", subtitle:recordName(candidate),
-        body:`<form id="careerHireForm"><input type="hidden" name="candidateId" value="${escapeHtml(String(id))}"><p>The corporate email address will be generated automatically. The candidate’s existing email will be used for their staff sign-in while the corporate mailbox is being set up.</p>${candidate.position_id||candidate.candidate_profile_id||candidate.payload?.recruitingOffer?'<p>Hiring uses the accepted offer on file. The server verifies its signed receipt.</p>':rfField("exceptionReference","HR approval reference for manual hire","","text","required")+"<p>Optional attachment for a manual hire</p>"}<p>${prepared ? "New York offer details are prepared for this session." : "You may prepare a New York offer letter before hiring."}</p><button class="secondary-button" type="button" data-action="careers-prepare-hire-offer" data-id="${escapeHtml(String(id))}">${prepared ? "Edit offer letter" : "Prepare offer letter"}</button></form>`,
+        body:`<form id="careerHireForm"><input type="hidden" name="candidateId" value="${escapeHtml(String(id))}"><p>The corporate email address will be generated automatically. The candidate’s existing email will be used for their staff sign-in while the corporate mailbox is being set up.</p>${requiresSignature?'<p>Hiring uses the accepted offer on file. The server verifies its signed receipt.</p>':`${rfField("exceptionReference","HR approval reference for manual hire","","text","required")}<p>Optional attachment for a manual hire</p><button class="secondary-button" type="button" data-action="careers-prepare-hire-offer" data-id="${escapeHtml(String(id))}">${prepared?"Edit offer letter":"Prepare offer letter"}</button>`}</form>`,
         footer:`<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerHireForm">Hire and create staff account</button>`
       });
     }
@@ -5641,7 +5650,7 @@
       if(action==="task")return handleAction("careers-edit-onboarding-task",element,event);
       if(action==="employee"&&c&&canManageHrRecords()){
         const ref=c.payload?.staffOnboarding;
-        const record=portalState.hr.staff.find(x=>hrRecordId(x)===ref?.agentUserId||x.skId&&x.skId===ref?.skId);
+        const record=portalState.hr.staff.find(x=>ref?.agentUserId?hrRecordId(x)===ref.agentUserId:x.skId&&x.skId===ref?.skId);
         if(!record){post("HR_REFRESH");return showToast("Refresh requested","Reopen the employee once the directory loads.","warning");}
         hrSelectedEmployeeId=hrRecordId(record);hrEmployeeDraftMode=false;currentHrView="employee";currentHrEmployeeTab="employment";renderPortal();
         const q=ref.requisition;
@@ -6021,7 +6030,7 @@
           footer: '<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerCompleteOnboardingForm">Complete onboarding</button>'
         });
       } else if (action === "careers-edit-onboarding-task") {
-        if (!hasRecruitingAccess() || getProfile()?.successFactorsAccess?.manageRecruiting !== true) return;
+        if (!hasRecruitingAccess() || (!canManageHrRecords()&&getProfile()?.successFactorsAccess?.manageRecruiting !== true)) return;
         const task = portalState.hr.recruiting.onboardingTasks.find(item => String(item.id) === id);
         if (!task) return;
         const current = String(task.status || "OPEN").toUpperCase();
@@ -6107,6 +6116,12 @@
     }
 
     function onDocumentInput(event) {
+      if(event.target.id==="rfSearch"&&$("rfMatches")){
+        const term=event.target.value.trim().toLowerCase();
+        const matches=portalState.hr.recruiting.candidates.filter(c=>(currentRecruitingView!=="pool"||c.payload?.talentPoolConsentAt&&!/withdrawn|hired/i.test(c.status))&&
+          [recordName(c),c.positionApplied,c.status,c.email,c.applicant_id].join(" ").toLowerCase().includes(term));
+        $("rfMatches").innerHTML=rfCandidateRows(matches);return;
+      }
       const editingForm=event.target.closest("form"); if(editingForm) editingForm.dataset.sfDirty="true";
       if(editingForm) event.target.dataset.sfDirty="true";
       if (editingForm?.id === "hrEmployeeForm" && ["firstName","lastName","preferredName"].includes(event.target.name)) {

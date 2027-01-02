@@ -1,5 +1,9 @@
 # INFO
 
+## INFO / LOG · 2027-01-02 · Recruiting and hiring
+
+The active `/riaintra/home/success-factors` page retains `#staffHrEmbed`. Recruiting now has a work queue, requisition review, interview feedback, independent pay approval and role-specific onboarding. The current review and release workflow supersedes the earlier direct publish and offer issue actions. Historical source snapshots below remain for reference. See [release and staging checks](../../../../docs/recruiting/hiring-release.md). No live activation is implied.
+
 - 2026-12-30 — Active sources under `riaintra-embeds/success-factors/` use the registered `/riaintra/home/success-factors` path, `#staffHrEmbed`, the current global receiver and the existing Success Factors page controller. Use `docs/releases/employee-central.md` for rollout. The historical route, embed and direct assignment flow below are superseded.
 
 - 2026-11-11 — The active source triplet adds responsive mobile workspace and offer styling, labeled HR table rows, existing-route shortcuts and a retry state for delayed workspace bootstrap. Staff authorization and the existing controller/facade chain are unchanged. The complete historical HTML below remains superseded by the active builder inputs; authenticated Wix verification is required.

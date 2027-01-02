@@ -1,5 +1,9 @@
 # Careers — INFO / LOG
 
+## INFO / LOG · 2027-01-02 · Recruiting and hiring
+
+The active Careers page at `/about/careers` retains `#careersEmbed`. Publication windows apply at search and application. Candidates can opt into the talent pool, reply to invitations and download calendar entries. Feedback and reviewer data stay private. The existing market dictionary owns interface copy. See [release and staging checks](../../docs/recruiting/hiring-release.md). No live activation is implied.
+
 - **2026-12-14 UTC** The site preference now selects English or Swedish for application receipts and portal codes. A private generic notice to each verified current manager supersedes the earlier position-specific reviewer notice. Candidate data stays in SuccessFactors. No access grants or activation. See [release setup](../../docs/email-templates/automation-release.md).
 
 - 2026-12-14 — Draft PR #253 implements account-first verified candidate identity, private application/document uploads, scoped packet authorization and approved offer decisions. Deploy staged SQL and coordinated runtime only after review. [Release and acceptance](../../docs/recruiting/lifecycle-release.md). The embedded HTML snapshot below is historical, not the updated active source.

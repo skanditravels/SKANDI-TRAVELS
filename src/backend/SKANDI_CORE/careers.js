@@ -400,7 +400,7 @@ export async function submitCareerApplicationCore(input = {}) {
     fail("CAREERS_APPLICATION_CONSENT_REQUIRED", "Recruitment data consent is required.");
   }
 
-  const { mapped: position } = await activePositionRow(application.positionId);
+  const { mapped: position,row:opening } = await activePositionRow(application.positionId);
   const emailHash = sha(email);
   const verifiedUploads = [];
 
@@ -442,6 +442,7 @@ export async function submitCareerApplicationCore(input = {}) {
     resume_url: storageReference(cv.payload.bucket, cv.payload.storagePath),
     cover_letter_url: cover ? storageReference(cover.payload.bucket, cover.payload.storagePath) : null,
     payload: {
+      ...(opening.payload?.review?.approvedBy?{applicationRequisition:opening.payload.requisition}:{}),
       applicationLanguage:clean(application.language,10),
       positionTitle: position.title,
       preferredBase: clean(application.preferredBase, 180),

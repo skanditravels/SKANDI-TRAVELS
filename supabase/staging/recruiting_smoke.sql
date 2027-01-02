@@ -13,6 +13,8 @@ declare
   doc uuid;
   receipt jsonb;
   decision text;
+  vacancy text:='JOB-TEST-'||identity_id;
+  proposal jsonb:=jsonb_build_object('offerReview',jsonb_build_object('author',identity_id,'deadline',current_date+1,'startDate',current_date+3));
 begin
   if to_regclass('public.employee_central_work') is null or
     to_regprocedure('public.apply_employee_central_assignment(uuid,integer,jsonb)') is null then
@@ -24,11 +26,17 @@ begin
   if public.consume_career_applicant_code(challenge,repeat('a',64)) is not true then raise exception 'Valid code rejected'; end if;
   if public.consume_career_applicant_code(challenge,repeat('a',64)) then raise exception 'Code reused'; end if;
   insert into public.career_candidate_profiles(id,email,email_verified_at) values(identity_id,mailbox,now());
-  foreach decision in array array['ACKNOWLEDGED','NOT_APPROVED'] loop
+  insert into public.career_positions(position_id,title,active,payload) values(vacancy,'Capacity check',false,
+    jsonb_build_object('requisition',jsonb_build_object('headcount',1),'review',jsonb_build_object('approvedBy',actor)));
+  foreach decision in array array['NOT_APPROVED','ACKNOWLEDGED','CAPACITY'] loop
     application:=gen_random_uuid();
-    insert into public.career_applicant_accounts(id,applicant_id,email,status,candidate_profile_id,submission_key,payload,updated_at)
-      values(application,'TEST-'||application,mailbox,'interview',identity_id,application::text,'{}',version_at) returning updated_at into version_at;
+    insert into public.career_applicant_accounts(id,position_id,applicant_id,email,status,candidate_profile_id,submission_key,payload,updated_at)
+      values(application,vacancy,'TEST-'||application,mailbox,'interview',identity_id,application::text,proposal,version_at) returning updated_at into version_at;
     offer:=public.issue_career_offer(application,version_at,actor,'{}',current_date+1,current_date+3,'Test document');
+    if decision='CAPACITY' then
+      if offer->>'reason' is distinct from 'CAPACITY' then raise exception 'Headcount exceeded'; end if;
+      continue;
+    end if;
     if offer->>'ok' is distinct from 'true' then raise exception 'Cannot issue'; end if;
     select id into strict packet from public.career_document_packets where packet_id=offer->>'packetId';
     select id into strict doc from public.career_documents where document_id=offer->>'documentId';

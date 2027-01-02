@@ -1674,7 +1674,7 @@ export async function getRecruitingBootstrapCore() {
     applicants: candidates.map(row => safeRecruitingCandidate(row, { includeOffer: canManage && canManageHr(session) })),
     positions:jobs,
     jobPostings:jobs,
-    interviews,
+    interviews:canManage?interviews:interviews.map(({payload,...i})=>({...i,payload:{duration:payload?.duration}})),
     documents:documents.filter(row=>upper(row.document_type,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)).map(recruitingDocumentSummary),
     documentPackets: packets.filter(row=>upper(row.payload?.packetType,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)).map(row=>recruitingPacketSummary(row,canManage)),
     history,
@@ -1697,7 +1697,7 @@ export async function getRecruitingBootstrapCore() {
     auditEvents: normalizedAudit,
     counts: {
       candidates: candidates.length,
-      activePositions: positions.filter((x) => x.active !== false).length,
+      activePositions: jobs.filter(x=>x.status==="PUBLISHED").length,
       interviews: interviews.filter((x) => upper(x.status, 40) === "SCHEDULED").length,
       onboardingOpen: onboarding.filter((x) => !COMPLETE_ONBOARDING_TASK.has(upper(x.status, 40)) && !CANCELED_ONBOARDING_TASK.has(upper(x.status, 40))).length
     }
@@ -1710,7 +1710,7 @@ function generateBusinessKey(prefix) {
 
 function safeRecruitingCandidate(row = {}, { includeOffer = false } = {}) {
   const hidden = new Set(["wix_member_id", "wixMemberId", "member_id", "memberId", "contact_id", "contactId"]);
-  if (!includeOffer) { hidden.add("offerDetails"); hidden.add("offerReview"); hidden.add("offerReturn"); hidden.add("manualApproval"); }
+  if (!includeOffer) { hidden.add("applicationRequisition"); hidden.add("offerDetails"); hidden.add("offerReview"); hidden.add("offerReturn"); hidden.add("manualApproval"); }
   function scrub(value) {
     if (Array.isArray(value)) return value.map(scrub);
     if (!value || typeof value !== "object") return value;
@@ -1777,9 +1777,14 @@ export async function issueRecruitingOfferCore(input={}) {
   if(input.action==="APPROVE"){
     if(!review||review.author===actorId||input.approved!==true||review.deadline<isoDateOnly())
       throw new SkandiError("HR_OFFER_REVIEW_REQUIRED","A second HR manager must approve current terms.");
-    if(review.requisition)await checkRequisition(review.requisition);
+    if(review.requisition){
+      const current=await checkRequisition(review.requisition);
+      if(current.country!==review.requisition.country||current.region!==review.requisition.region||current.reportingRole!==review.requisition.reportingRole)
+        throw new SkandiError("HR_REQUISITION_CHANGED","The employment jurisdiction or reporting line changed. Return the proposal for review.");
+    }
     const result=await rpcRequest({functionName:"issue_career_offer",body:{p_candidate_id:candidateId,p_expected_updated_at:candidate.updated_at,p_actor:actorId,
       p_offer_details:review.details||{},p_deadline:review.deadline,p_start_date:review.startDate,p_body_html:`<div>${approvedOfferHtml(review.body)}</div>`}});
+    if(result?.reason==="CAPACITY")throw new SkandiError("HR_OFFER_CAPACITY","All approved openings are reserved. Review current offers and headcount.");
     if(result?.ok!==true)throw new SkandiError("HR_OFFER_ISSUE_FAILED","Refresh the application and review the current offer.");
     await recruitingAudit(actorId,"EMPLOYMENT_OFFER_ISSUED","candidate",candidate.applicant_id||candidate.id,{packetId:result.packetId,documentId:result.documentId});
     const notice=await recruitingNotice(candidate,"OFFER",result.packetId);
@@ -1801,7 +1806,7 @@ export async function issueRecruitingOfferCore(input={}) {
     if(![deadline,startDate].every(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&isoDateOnly(d)===d)||deadline<isoDateOnly()||startDate<deadline)
       throw new SkandiError("HR_OFFER_DATE_INVALID","Check the acceptance deadline and start date.");
     const position=candidate.position_id?firstRow(await select("career_positions",{position_id:"eq."+candidate.position_id,limit:1})):null;
-    const requisition=position?.payload?.review?.approvedBy?position.payload.requisition:null;
+    const requisition=candidate.payload?.applicationRequisition||(position?.payload?.review?.approvedBy?position.payload.requisition:null);
     if(position?.payload?.requisition&&!requisition)throw new SkandiError("HR_REQUISITION_PENDING","Approve the requisition before submitting terms.");
     payload.offerReview={author:actorId,submittedAt:new Date().toISOString(),details,deadline,startDate,body,pay,requisition,source:text(input.reference,160)};
     delete payload.offerReturn;
@@ -1893,6 +1898,7 @@ export async function saveRecruitingCandidateCore(input = {}) {
   if (id && !previous) throw new SkandiError("RECRUITING_CANDIDATE_NOT_FOUND", "Candidate not found.");
   const applicantId = text(input.applicantId || input.candidateId, 120) || generateBusinessKey("CAND");
   const firstName = text(input.firstName, 120), lastName = text(input.lastName, 120), email = normalizeCorporateEmail(input.email);
+  if(previous?.candidate_profile_id&&input.positionId&&input.positionId!==previous.position_id)throw new SkandiError("HR_APPLICATION_LOCKED","A verified application cannot be moved to a different vacancy.");
   if (previous?.candidate_profile_id && email !== normalizeCorporateEmail(previous.email)) throw new SkandiError("CAREERS_VERIFIED_EMAIL_IMMUTABLE","The verified candidate email cannot be edited through Recruiting.");
   if (upper(previous?.status,80)==="HIRED") throw new SkandiError("HR_HIRED_RECORD_IMMUTABLE","Use the employee workspace for changes to a completed hire.");
   const wantsHire = upper(input.status || input.stage, 80) === "HIRED";
@@ -1905,6 +1911,7 @@ export async function saveRecruitingCandidateCore(input = {}) {
   delete candidatePayload.offerReturn;
   delete candidatePayload.applicationLanguage;
   delete candidatePayload.talentPoolConsentAt;
+  delete candidatePayload.applicationRequisition;
   if(previous?.payload?.offerReview||previous?.payload?.recruitingOffer)throw new SkandiError("OFFER_IN_REVIEW","Resolve the offer before editing the applicant.");
   if(!wantsHire&&!["APPLIED","SCREENING","INTERVIEW","SRA","DGR"].includes(upper(input.status||input.stage||"APPLIED",80)))throw new SkandiError("RECRUITING_STAGE_INVALID","Use the stage action to change this application.");
   const body = {
@@ -1998,7 +2005,7 @@ export async function updateRecruitingCandidateStageCore({ id = "", status = "",
     ...(preparedOffer ? { offerDetails:preparedOffer } : {}),
     ...(isNewHire ? { hireAutomation:{ eventId:`hire:${cleanId}:${Date.now()}`, occurredAt:hiredAt, state:"pending" } } : {})
   };
-  const saved = firstRow(await restRequest({table:"career_applicant_accounts",method:"PATCH",query:{id:`eq.${cleanId}`,status:`eq.${candidate.status}`},body:{status:"hired",wix_member_id:memberId,payload,updated_at:new Date().toISOString()}}));
+  const saved = firstRow(await restRequest({table:"career_applicant_accounts",method:"PATCH",query:{id:`eq.${cleanId}`,status:`eq.${candidate.status}`,...(candidate.updated_at?{updated_at:"eq."+candidate.updated_at}:{})},body:{status:"hired",wix_member_id:memberId,payload,updated_at:new Date().toISOString()}}));
   if (!saved) throw new SkandiError("RECRUITING_HIRE_RETRY", "Candidate changed during staff provisioning.", {publicMessage:"The staff account was created, but the candidate changed. Refresh and retry."});
   await recruitingAudit(actorId,"CANDIDATE_HIRED","candidate",saved.applicant_id || cleanId,{status:"hired",skId:employee?.skId || ""});
   let onboardingPlanPending=false;
@@ -2029,7 +2036,7 @@ async function checkRequisition(q) {
     const assignment=await currentAssignment(q.manager);
     if(assignment?.role_id!==role.reports_to_role_id)throw new SkandiError("INVALID_MANAGER","Select the current reporting manager for this role.");
   }
-  return {...q,country:base.country_code,region:region?.region_code||"",payrollRegion:region?.payroll_region||""};
+  return {...q,reportingRole:role.reports_to_role_id||"",country:base.country_code,region:region?.region_code||"",payrollRegion:region?.payroll_region||""};
 }
 
 export async function saveRecruitingPositionCore(input = {}) {
@@ -2110,7 +2117,7 @@ async function ensureHireOnboardingPlan(candidate, actorId) {
     throw new SkandiError("HR_ONBOARDING_HIRE_REQUIRED","Hire and link the employee before preparing onboarding.");
   }
   const position=candidate.position_id?firstRow(await select("career_positions",{position_id:"eq."+candidate.position_id,limit:1})):null;
-  const q=candidate.payload?.staffOnboarding?.requisition||position?.payload?.requisition;
+  const q=candidate.payload?.staffOnboarding?.requisition||candidate.payload?.applicationRequisition||position?.payload?.requisition;
   const role=q?.role?firstRow(await select("hr_role_requirements",{role_id:"eq."+q.role,active:"eq.true",limit:1})):null;
   const country=q?.country?firstRow(await select("hr_country_rules",{country_code:"eq."+q.country,active:"eq.true",limit:1})):null;
   const due=candidate.payload?.recruitingOffer?.startDate;
@@ -2284,7 +2291,7 @@ export async function completeRecruitingOnboardingCore({ candidateId = "", skId 
 
   const assignment = await currentAssignment(employee.id);
   const approvedJob=candidate.payload?.staffOnboarding?.requisition;
-  if(approvedJob&&(approvedJob.role!==assignment?.role_id||approvedJob.base!==assignment?.base_code||approvedJob.manager!==assignment?.manager_agent_user_id))
+  if(approvedJob&&(approvedJob.role!==assignment?.role_id||approvedJob.base!==assignment?.base_code||approvedJob.reportingRole&&approvedJob.manager!==assignment?.manager_agent_user_id))
     throw new SkandiError("HR_ASSIGNMENT_MISMATCH","Review the role, base and reporting manager against the approved requisition.");
   const accessCode = upper(assignment?.access_role, 80);
   if (!assignment?.role_id || !/^[A-Z][A-Z_0-9]*$/.test(accessCode) || RESTRICTED_ACCESS_ROLES.has(accessCode)) {
