@@ -1011,6 +1011,10 @@
     "Your trip.": ["Din resa.","Din reise.","Din rejse.","Sinun matkasi."]
   },
   "careers": {
+    "New access codes are temporarily unavailable. You can still browse jobs or use a valid code.": ["Just nu går det inte att få en ny kod. Du kan fortfarande se lediga jobb eller använda en giltig kod.","Nye koder er midlertidig utilgjengelige. Du kan fortsatt se ledige stillinger eller bruke en gyldig kode.","Du kan ikke få en ny kode lige nu. Du kan stadig se ledige stillinger eller bruge en gyldig kode.","Uusia koodeja ei saa juuri nyt. Voit silti selata avoimia työpaikkoja tai käyttää voimassa olevaa koodia."],
+    "Check again": ["Kontrollera igen","Sjekk igjen","Tjek igen","Tarkista uudelleen"],
+    "We couldn’t confirm your request. Check your inbox before trying again.": ["Vi kunde inte bekräfta din begäran. Kontrollera inkorgen innan du försöker igen.","Vi kunne ikke bekrefte forespørselen din. Sjekk innboksen før du prøver igjen.","Vi kunne ikke bekræfte din anmodning. Tjek indbakken, før du prøver igen.","Emme voineet vahvistaa pyyntöäsi. Tarkista sähköpostisi ennen kuin yrität uudelleen."],
+    "Check your inbox and spam folder. You can request another code in one minute.": ["Kontrollera inkorgen och skräpposten. Du kan begära en ny kod om en minut.","Sjekk innboksen og søppelposten. Du kan be om en ny kode om ett minutt.","Tjek din indbakke og spammappe. Du kan bede om en ny kode om et minut.","Tarkista saapuneet viestit ja roskaposti. Voit pyytää uuden koodin minuutin kuluttua."],
     "APPLICANT ACCESS": ["LOGGA IN SOM KANDIDAT","SØKERTILGANG","ADGANG FOR ANSØGERE","HAKIJALLE PÄÄSY"],
     "APPLICANT DOCUMENTS": ["SÖKANDE DOKUMENT","SØKERDOKUMENTER","ANSØGERDOKUMENTER","HAKIJA-ASIAKIRJAT"],
     "Accept employment offer": ["Acceptera anställningserbjudande","Accepter jobbtilbudet","Accepter beskæftigelsestilbud","Hyväksy työtarjous"],

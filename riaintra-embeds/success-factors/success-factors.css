@@ -3890,3 +3890,13 @@ main.ec { margin:0 auto;max-width:1500px;padding-bottom:36px }
 .rf-studio [disabled] :is(input,select,textarea){color:#1d2244;opacity:1;-webkit-text-fill-color:#1d2244}
 @media(max-width:680px){.rf-studio .hr-form-grid,.rf-box .hr-form-grid,#careerInterviewForm .hr-form-grid{grid-template-columns:minmax(0,1fr)}
 .rf-studio fieldset,.rf-box{padding:12px}.rf-studio .hr-action-row{flex-wrap:wrap}.rf-studio :is(input,textarea,select),#careerInterviewForm :is(input,textarea,select){font-size:16px;min-width:0}}
+
+/* Recruiting configuration checks */
+.rf-checks summary{line-height:1.6;overflow-wrap:anywhere}
+.rf-checks summary span{margin-left:8px;font-weight:400;color:#516377;font-size:13px}
+.rf-check-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;align-items:baseline;border-top:1px solid #e1e7ed;padding:12px 4px;font-size:14px;overflow-wrap:anywhere}
+.rf-check-row span{color:#215e54;font-weight:600}
+.rf-check-row.needs-review span{color:#924a0d}
+.rf-check-row p{grid-column:1/-1;margin:0}
+.rf-check-row code{display:block;overflow-wrap:anywhere;white-space:normal;font-size:12px;margin-top:4px}
+@media(max-width:560px){.rf-check-row{grid-template-columns:minmax(0,1fr)}.rf-checks summary span{display:block;margin-left:0}}

@@ -322,6 +322,18 @@ export async function restRequest({ table, schema = "public", method = "GET", qu
   const object = restObject(table), profile = restSchema(schema);
   return jsonRequest({ path: `/rest/v1/${encodeURIComponent(object)}${queryString(query)}`, method, body, prefer, extraHeaders: schemaHeaders(profile, method) });
 }
+// Read-only discovery. Return only whether the allowlisted methods are
+// advertised. Do not execute mutating routines or export the service schema.
+export async function rpcAvailability(names) {
+  const allowed = names.map(rpcName);
+  const schema = await jsonRequest({path:"/rest/v1/", prefer:"", extraHeaders:{Accept:"application/openapi+json"}});
+  const paths = schema?.paths;
+  if (!paths || !Object.keys(paths).some(path => path.startsWith("/rpc/"))) {
+    throw new SkandiError("SUPABASE_RPC_CATALOG_UNAVAILABLE");
+  }
+  return Object.fromEntries(allowed.map(name => [name, !!paths["/rpc/" + name]?.post]));
+}
+
 export async function rpcRequest({ functionName, schema = "public", body = {}, prefer = "return=representation" } = {}) {
   const name = rpcName(functionName), profile = restSchema(schema);
   return jsonRequest({ path: `/rest/v1/rpc/${encodeURIComponent(name)}`, method: "POST", body, prefer, extraHeaders: schemaHeaders(profile, "POST") });
@@ -341,6 +353,11 @@ function storagePath(path) {
 }
 async function storageJson({ path, method = "GET", body, extraHeaders = {} }) {
   return jsonRequest({ path: `/storage/v1${path}`, method, body, prefer: "", extraHeaders });
+}
+export async function storageIsPrivate(bucket) {
+  const {name} = storageBucket(bucket);
+  const record = await storageJson({path:"/bucket/" + encodeURIComponent(name)});
+  return record?.id === name && record.public === false;
 }
 export async function storageCreateSignedUploadUrl({ bucket, path, upsert = false } = {}) {
   const config = storageBucket(bucket, { write: true }), encodedPath = storagePath(path);

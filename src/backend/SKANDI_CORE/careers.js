@@ -11,6 +11,7 @@ import {
 } from "backend/SKANDI_CORE/supabaseServer";
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "crypto";
 
+import { applicantAccessAvailable } from "backend/SKANDI_CORE/recruitingNotices";
 import { vacancyStatus } from "backend/SKANDI_CORE/recruitingWorkflow";
 import { notifyApplicationRecorded, notifyApplicantChallenge } from "backend/SKANDI_CORE/automationEmailEvents";
 
@@ -239,10 +240,22 @@ async function activePositionRow(positionId) {
   return { row, mapped };
 }
 
+// A slow status lookup must not take down the vacancy list. An inconclusive
+// result permits a retry, never the creation of an unchecked challenge.
+async function accessStatus(language, timeoutMs, issuing=false){
+  let timer;
+  try {
+    return await Promise.race([
+      applicantAccessAvailable(language,{issuing}),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(null),timeoutMs);})
+    ]);
+  } finally {clearTimeout(timer);}
+}
 export async function getPublicCareerDataCore({language="en"}={}) {
-  const [positionRows, settingsRows] = await Promise.all([
+  const [positionRows, settingsRows, accessAvailable] = await Promise.all([
     select("career_positions", { select: "*", active: "eq.true", order: "created_at.desc", limit: "500" }),
-    select("career_settings", { select: "setting_key,setting_value,payload,updated_at", order: "updated_at.desc", limit: "50" })
+    select("career_settings", { select: "setting_key,setting_value,payload,updated_at", order: "updated_at.desc", limit: "50" }),
+    accessStatus(language,2500)
   ]);
 
   const positions = positionRows.map(row=>publicPosition(row,language)).filter(Boolean);
@@ -250,6 +263,7 @@ export async function getPublicCareerDataCore({language="en"}={}) {
   return {
     ok: true,
     source: "SUPABASE_CAREERS",
+    accessAvailable,
     version: CAREERS_VERSION,
     positions,
     settings: publicCareerSettings(settingsRows),
@@ -489,6 +503,11 @@ function genericAccessMessage() {
 
 export async function requestApplicantPortalCodeCore(input = {}) {
   const email = normalizeEmail(input.email);
+  // Independent of the address, registration and previous delivery history.
+  // Preserve any still-valid code on a system-wide outage.
+  if(await accessStatus(input.language,9000,true)!==true){
+    return {ok:false,code:"CAREERS_ACCESS_UNAVAILABLE",message:"New access codes are temporarily unavailable."};
+  }
   const applicants = await select("career_applicant_accounts", {
     select: "id,applicant_id,email,status,created_at",
     email: `eq.${email}`,

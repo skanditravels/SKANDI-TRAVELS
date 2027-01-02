@@ -1,5 +1,9 @@
 # Careers — INFO / LOG
 
+## INFO / LOG · 2027-01-02 · Recruiting readiness
+
+Careers now receives an optional accessAvailable flag through CAREERS_DATA. Outages hide new code requests and show Check again, while existing codes, applications in an active session and vacancy browsing stay available. The server checks the selected language and shared prerequisites before any email lookup or code write. #careersEmbed, the Wix controller and the existing receiver remain unchanged. See docs/recruiting/hiring-release.md.
+
 ## INFO / LOG · 2027-01-02 · Recruiting and hiring
 
 The active Careers page at `/about/careers` retains `#careersEmbed`. Publication windows apply at search and application. Candidates can opt into the talent pool, reply to invitations and download calendar entries. Feedback and reviewer data stay private. The existing market dictionary owns interface copy. See [release and staging checks](../../docs/recruiting/hiring-release.md). No live activation is implied.

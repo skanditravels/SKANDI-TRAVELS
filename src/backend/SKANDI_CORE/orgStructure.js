@@ -357,7 +357,8 @@ function safeAssignment(row = {}) {
 
 async function findAgent({ agentId = "", agentUserUuid = "", agentUserId = "", skId = "" } = {}) {
   const legacy = text(agentUserId, 80);
-  const legacyAsAgentId = /^[A-Z]{2}\d{4}$/.test(normalizeSkId(legacy)) ? normalizeSkId(legacy) : "";
+  // normalizeSkId truncates to six characters. A full UUID may start with AB1234.
+  const legacyAsAgentId = !UUID.test(legacy) && /^[A-Z]{2}\d{4}$/.test(normalizeSkId(legacy)) ? normalizeSkId(legacy) : "";
   const byAgentId = normalizeSkId(agentId || skId || legacyAsAgentId);
   if (byAgentId) {
     return firstRow(await select("agent_users", { select: "*", sk_id: `eq.${byAgentId}`, limit: 1 }));
@@ -1657,7 +1658,7 @@ export async function getRecruitingBootstrapCore() {
     careerRows("career_onboarding_tasks"),
     careerRows("career_mailbox_messages"),
     careerRows("career_maintenance_schedule"),
-    careerRows("career_integration_snapshots"),
+    canManage ? careerRows("career_integration_snapshots","checked_at.desc",20) : Promise.resolve([]),
     careerRows("career_settings"),
     canManage ? careerRows("career_audit_log", "created_at.desc") : Promise.resolve([])
   ]);
@@ -2641,10 +2642,13 @@ export async function testRecruitingIntegrationsCore() {
   const actorId = text(session.profile?.agentUserId || session.profile?.id, 80) || null;
   const key = generateBusinessKey("CHECK");
   const checks=await recruitingReadiness();
-  const missing=Object.keys(checks).filter(key=>checks[key]==="CHECK");
-  const status=missing.length?"ACTION_REQUIRED":"CONFIG_PRESENT";
-  const saved=firstRow(await restRequest({table:"career_integration_snapshots",method:"POST",body:{integration_key:key,status,checked_at:new Date().toISOString(),payload:{checks},created_by_agent_user_id:actorId}}));
-  return {ok:true,snapshot:saved,message:missing.length?"Review "+missing.join(", "):"Settings present. Delivery and sign-in require a separate test."};
+  const issues=Object.values(checks).filter(state=>!["VERIFIED","PRESENT","LISTED","READABLE","PRIVATE"].includes(state)).length;
+  const status=issues?"ACTION_REQUIRED":"CONFIG_PRESENT";
+  const saved=firstRow(await restRequest({table:"career_integration_snapshots",method:"POST",body:{
+    integration_key:key,status,checked_at:new Date().toISOString(),payload:{version:2,checks},created_by_agent_user_id:actorId
+  }}));
+  if(!saved?.id)throw new SkandiError("RECRUITING_CHECK_NOT_SAVED","Could not save the readiness check.");
+  return {ok:true,snapshot:saved,message:issues?"Review recruiting readiness ("+issues+" outstanding).":"Configuration checked. Test delivery and sign-in separately."};
 }
 
 export async function scheduleRecruitingMaintenanceCore(input = {}) {

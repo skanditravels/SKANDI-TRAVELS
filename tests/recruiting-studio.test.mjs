@@ -15,11 +15,11 @@ function mount(t){
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
   w.postMessage=m=>messages.push(m);
   const code=w.document.querySelector('script[data-skandi-part="success-factors"]').textContent;
-  const hook=`window.view=(job,view,action,id)=>{
-    portalState.connected=true;portalState.profile={role:'HR Admin',successFactorsAccess:{manage:true,recruiting:true,manageRecruiting:true,fullHr:true}};
-    currentUserRole="HR Admin";currentHrView="recruiting";currentRecruitingView=view;
+  const hook=`window.view=(job,view,action,id,integrationSnapshots=[],manager=true)=>{
+    portalState.connected=true;portalState.profile={role:'HR Admin',successFactorsAccess:{manage:manager,recruiting:true,manageRecruiting:manager,fullHr:manager}};
+    currentUserRole="HR Admin";currentView="hr";currentHrView="recruiting";currentRecruitingView=view;
     const candidate={id:"candidate",first_name:"Alex",last_name:"Lee",status:"interview",candidate_profile_id:"person",payload:{talentPoolConsentAt:"now"}};
-    portalState.hr=normalizeHrData({authorized:true,recruiting:{candidates:[candidate],jobPostings:[job]}});
+    portalState.hr=normalizeHrData({authorized:true,recruiting:{candidates:[candidate],jobPostings:[job],integrationSnapshots}});
     hrSelectedCandidateId=candidate.id;
     if(action)handleAction(action,{dataset:{id}},{});document.getElementById("portal").innerHTML=renderHrRecruiting();
   }; initializePortal();`;
@@ -59,4 +59,32 @@ test("worklist, talent pool, candidate, assessments and onboarding render in the
       assert(d.querySelector('#careerInterviewForm [name="notes"]'));
     }
   }
+});
+
+test("readiness routes managers from the worklist to the latest check and flags changes without disclosing raw values",t=>{
+  const {w,job,d,messages}=mount(t);
+  const snap=checks=>({id:"a",checked_at:new Date().toISOString(),payload:{version:2,checks}});
+  const snapshots=[snap({EMAIL_RECRUITING_ACCESS_EN:"VERIFIED",EMAIL_RECRUITING_ACCESS_SV:"CHECK",private_assets:"UNVERIFIED"}),
+    snap({EMAIL_RECRUITING_ACCESS_EN:"CHECK",EMAIL_RECRUITING_ACCESS_SV:"VERIFIED"})];
+  w.view(job,"dashboard",null,null,snapshots);
+  d.querySelector('[data-action="rf-readiness"]').click();
+  const page=d.getElementById("portal");
+  assert.match(page.textContent,/Route verified · Resolved/);
+  assert.match(page.textContent,/Review · New issue/);
+  assert.match(page.textContent,/Unverified/);
+  assert.match(page.textContent,/SKANDI_EMAIL_RECRUITING_ACCESS/);
+  assert.doesNotMatch(page.textContent,/SKANDI_EMAIL_RECRUITING_ACCESS_SV/);
+  const button=d.querySelector('[data-action="careers-test-integrations"]');
+  button.click();button.click();
+  assert.equal(messages.filter(m=>m.type==="CAREERS_TEST_INTEGRATIONS").length,1);
+  w.view(job,"integrations",null,null,snapshots,false);
+  assert(!d.querySelector('[data-action="careers-test-integrations"]'));
+  assert.doesNotMatch(page.textContent,/EMAIL_RECRUITING/);
+});
+test("legacy and day-old snapshots prompt another check",t=>{
+  const {w,job,d}=mount(t);
+  w.view(job,"integrations",null,null,[{checked_at:new Date().toISOString(),payload:{checks:{EMAIL_RECRUITING_ACCESS:"PRESENT"}}}]);
+  assert.match(d.getElementById("portal").textContent,/No current check/);
+  w.view(job,"dashboard",null,null,[{checked_at:"2020-01-01T00:00:00Z",payload:{version:2,checks:{}}}]);
+  assert.match(d.querySelector('[data-action="rf-readiness"]').textContent,/24 hours/);
 });

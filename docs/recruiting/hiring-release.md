@@ -2,12 +2,30 @@
 
 This is the source and staging plan for the SKANDI implementation. A GitHub build does not activate Wix, create a provider account or apply SQL.
 
-## Source and rollout
+## Readiness update after PR #342
+
+Start with the matched recruiting release below. After GitHub review, install the five changed backend files under `src/backend/SKANDI_CORE/` together. They are `automationEmailEvents.js`, `careers.js`, `orgStructure.js`, `recruitingNotices.js` and `supabaseServer.js`. Retain both page controllers, web methods, scheduled jobs and receivers. This update adds no SQL or new secret names. The original database scripts and Wix setup below are still prerequisites.
+
+In Success Factors → Recruiting → Administration → Integrations, choose **Check readiness** with recruiting management access. The server saves a timestamped summary of 19 checks. Only managers can retrieve the last 20 reports. The worklist flags outstanding checks, reports older than 24 hours and reports from the previous format.
+
+| Result | Scope |
+| --- | --- |
+| Route verified | The English or Swedish candidate route, or English manager route, passed the delivery module’s release, published revision, audience, sender, schema and content checks. No recipient lookup or email occurs. |
+| Readable / API listed | A zero-row request checked table columns, or the server API advertised a routine. No procedure is executed. Test writes, grants and signatures separately. |
+| Private | Storage returned the expected bucket with public access disabled. Test an authorized upload and download separately. |
+| Setting present | Trigger ID format or a minimal distinct staff role pair passed. Confirm each job’s access mapping and published trigger in staging. |
+| Review / Unverified / No active setting | Investigate the indicated dependency. If schema discovery is disabled, verify the routines directly in the approved environment. |
+
+Careers uses only the selected language’s sign-in prerequisites. It shares concurrent checks, caches positive listing results for 30 seconds and retries failures after 10 seconds per server instance. Issuing a code rechecks successful listing results. Unsupported email locales have no implicit fallback. A confirmed missing code routine blocks requests. Unavailable schema discovery alone is inconclusive. A slow check allows job browsing and the code endpoint requires a completed preflight. Existing challenges and signed-in sessions remain usable. Post-request responses deliberately conceal account existence, throttling and individual delivery outcomes.
+
+In staging, disable a test route and verify that new code requests pause without invalidating an existing code. Restore the route, recheck, verify inbox delivery and complete the acceptance run below. For rollback restore the matched prior backend and embed sources. Preserve all records.
+
+## Original source and rollout
 
 1. Review the roles and current active records before enabling the new flow. Keep staff records, existing applications, issued documents and access grants in place. Do not link people by name alone. The profile migration links prior applications only after mailbox verification.
 2. In an approved staging database, run `psql -X -v ON_ERROR_STOP=1 -f supabase/staging/recruiting_release.sql` against an isolated copy of the SKANDI base schema. The entry point uses the canonical [candidate identity and offer script](candidate-profiles-deployment.sql), [Employee Central script](../../supabase/staging/employee_central.sql) and [rollback-only test](../../supabase/staging/recruiting_smoke.sql). The two DDL transactions commit independently. A failure stops further steps. Resolve duplicate pending codes or submission keys before continuing. Inspect the candidate profile, work queue, assignment function, offer issue and receipt functions and private upload bucket. Never make the bucket public. Use the approved migration process separately for production.
 3. After merge, check the builder report for both pages. Retain the existing universal receivers, master page and site map. Use the reviewed revision of the two controllers, three changed backend modules, two new modules and the merged job schedule listed below. Release the frontend and backend together during a controlled window. An older controller cannot service the new responses. The prior December route in the lifecycle draft is superseded.
-4. In Wix, verify the configuration below using staging recipients. No secrets belong in source. A successful *Test integrations* reports presence and read access. It cannot prove trigger delivery, membership, custom SQL execution or authorization of a particular hire.
+4. In Wix, verify the configuration below using staging recipients. No secrets belong in source. The original *Test integrations* presence check is superseded by **Check readiness** above. It cannot prove trigger delivery, membership, custom SQL execution or authorization of a particular hire.
 5. For rollback, suspend new postings and the new reminder job, restore the prior matched controllers, runtime and compiled sources, and preserve the additive data. Do not drop tables, remove access grants or automatically replay unconfirmed messages. Reconcile any in-flight offers with HR.
 
 | Page | Component | Wix controller |

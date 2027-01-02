@@ -3,7 +3,8 @@
 import { customTrigger } from "@wix/automations";
 import { auth } from "@wix/essentials";
 import { secrets } from "wix-secrets-backend.v2";
-import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { checkRecruitingEmail } from "backend/SKANDI_CORE/automationEmailEvents";
+import { restRequest, rpcAvailability, storageIsPrivate } from "backend/SKANDI_CORE/supabaseServer";
 
 const run=auth.elevate(customTrigger.runTrigger);
 const get=auth.elevate(secrets.getSecretValue);
@@ -28,25 +29,78 @@ async function value(key){
   try {const r=await get(key);return String(typeof r==="string"?r:r?.value||r?.secretValue||r?.secret?.value||"").trim();}
   catch {return "";}
 }
-export async function recruitingReadiness(){
-  const keys=["EMAIL_RECRUITING_ACCESS","EMAIL_RECRUITING_APPLICATION_RECEIVED","EMAIL_HIRING_APPLICATION","HR_HIRE_AUTOMATION_TRIGGER_ID","WIX_STAFF_ROLE_IDS","HR_RECRUITING_NOTICE_TRIGGER_ID"];
-  const checks=await Promise.all(keys.map(async key=>{
-    const raw=await value("SKANDI_"+key);
-    let valid=false;
+const identityTables={
+  career_candidate_profiles:"id,email,email_verified_at,first_name,last_name,phone,preferred_base",
+  career_applicant_accounts:"id,applicant_id,email,candidate_profile_id,submission_key",
+  career_applicant_access_codes:"id,member_id,entity_id,active,status,payload",
+  career_applicant_sessions:"id,member_id,entity_id,active,status,payload",
+  career_mailbox_messages:"id,message_key,candidate_id,direction,subject,body,payload"
+};
+const accessRpc="consume_career_applicant_code";
+const routines=[accessRpc,"issue_career_offer","record_career_document_decision","apply_employee_central_assignment"];
+async function checkTables(tables){
+  return Object.fromEntries(await Promise.all(Object.entries(tables).map(async ([table,select])=>{
     try {
-      if(key.endsWith("TRIGGER_ID"))valid=uuid.test(raw);
-      else if(key==="WIX_STAFF_ROLE_IDS"){
-        const roles=JSON.parse(raw);
-        valid=uuid.test(roles.SKANDI_STAFF)&&Object.values(roles).some(id=>id!==roles.SKANDI_STAFF&&uuid.test(id));
-      }else valid=JSON.parse(raw)?.ready===true;
-    } catch {valid=false;}
-    return [key,valid?"PRESENT":"CHECK"];
-  }));
-  for(const [table,select] of [["career_candidate_profiles","id"],["career_applicant_accounts","candidate_profile_id,submission_key"],["employee_central_work","id"]]){
-    try {await restRequest({table,method:"GET",query:{select,limit:1}});checks.push([table,"READABLE"]);}
-    catch {checks.push([table,"CHECK"]);}
-  }
-  return Object.fromEntries(checks);
+      await restRequest({table,method:"HEAD",prefer:"",query:{select,limit:0}});
+      return [table,"READABLE"];
+    } catch {return [table,"CHECK"];}
+  })));
+}
+async function checkRoutines(names){
+  let listed;
+  try {listed=await rpcAvailability(names);} catch { /* Discovery can be disabled independently. */ }
+  return Object.fromEntries(names.map(key=>[key,listed?.[key]===true?"LISTED":listed?.[key]===false?"CHECK":"UNVERIFIED"]));
+}
+
+// Bounded shared preflight per supported language. No identities, tokens,
+// secrets or recipient-level outcomes enter the cache. Delivery still checks
+// the live route independently, even on a cache hit.
+const preflights=new Map();
+export async function applicantAccessAvailable(language="en",{issuing=false}={}){
+  const code=String(language??"").trim().toLowerCase();
+  const locale=["","en","en-us"].includes(code)?"en":["sv","se","sv-se"].includes(code)?"sv":"";
+  if(!locale)return false;
+  const last=preflights.get(locale);
+  if(last?.expires>Date.now()&&(!issuing||last.pending||last.blocked))return last.result;
+  const result=(async()=>{
+    if(await checkRecruitingEmail("RECRUITING_ACCESS",locale)!=="VERIFIED")return false;
+    const checks=await checkTables(identityTables);
+    if(Object.values(checks).includes("CHECK"))return false;
+    // A disabled OpenAPI catalogue is inconclusive, not proof of a missing function.
+    return (await checkRoutines([accessRpc]))[accessRpc]!=="CHECK";
+  })().catch(()=>false);
+  const entry={result,expires:Date.now()+30000,pending:true};
+  preflights.set(locale,entry);
+  result.then(ready=>{
+    entry.pending=false;
+    entry.blocked=!ready;
+    if(!ready)entry.expires=Date.now()+10000;
+  });
+  return result;
+}
+async function settingStatus(key){
+  const raw=await value("SKANDI_"+key);
+  if(!raw)return "NOT_CONFIGURED";
+  if(key.endsWith("TRIGGER_ID"))return uuid.test(raw)?"PRESENT":"CHECK";
+  try {
+    const roles=JSON.parse(raw);
+    if(uuid.test(roles.SKANDI_STAFF)&&Object.values(roles).some(id=>typeof id==="string"&&uuid.test(id)&&id.toLowerCase()!==roles.SKANDI_STAFF.toLowerCase()))return "PRESENT";
+  } catch { /* No values or parse errors go into the snapshot. */ }
+  return "CHECK";
+}
+export async function recruitingReadiness(){
+  const settings=["HR_HIRE_AUTOMATION_TRIGGER_ID","WIX_STAFF_ROLE_IDS","HR_RECRUITING_NOTICE_TRIGGER_ID"];
+  const emails=[["RECRUITING_ACCESS","en"],["RECRUITING_ACCESS","sv"],
+    ["RECRUITING_APPLICATION_RECEIVED","en"],["RECRUITING_APPLICATION_RECEIVED","sv"],["HIRING_APPLICATION","en"]];
+  const [tables,rpcs,bucket,profiles,config]=await Promise.all([
+    checkTables({...identityTables,employee_central_work:"id"}),
+    checkRoutines(routines),
+    storageIsPrivate("skandi-private-assets").then(ok=>ok?"PRIVATE":"CHECK",()=>"UNVERIFIED"),
+    Promise.all(emails.map(async ([key,lang])=>["EMAIL_"+key+"_"+lang.toUpperCase(),await checkRecruitingEmail(key,lang)])),
+    Promise.all(settings.map(async key=>[key,await settingStatus(key)]))
+  ]);
+  preflights.clear();
+  return {...tables,...rpcs,private_assets:bucket,...Object.fromEntries(profiles),...Object.fromEntries(config)};
 }
 export async function recruitingNotice(candidate,kind,key){
   if(!candidate?.id||!kinds[kind]||!key)return "unavailable";

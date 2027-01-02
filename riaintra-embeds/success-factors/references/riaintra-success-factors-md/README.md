@@ -1,5 +1,9 @@
 # INFO
 
+## INFO / LOG · 2027-01-02 · Recruiting readiness
+
+Recruiting managers can open Administration → Integrations from Needs attention and run 19 checks. The report compares the two latest results. Older formats require a fresh run. The backend keeps full employee UUIDs when preparing onboarding and checking evidence. The current #staffHrEmbed receiver and controller remain unchanged. See docs/recruiting/hiring-release.md for scope and rollout.
+
 ## INFO / LOG · 2027-01-02 · Recruiting and hiring
 
 The active `/riaintra/home/success-factors` page retains `#staffHrEmbed`. Recruiting now has a work queue, requisition review, interview feedback, independent pay approval and role-specific onboarding. The current review and release workflow supersedes the earlier direct publish and offer issue actions. Historical source snapshots below remain for reference. See [release and staging checks](../../../../docs/recruiting/hiring-release.md). No live activation is implied.
