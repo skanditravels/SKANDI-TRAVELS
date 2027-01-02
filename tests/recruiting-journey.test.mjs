@@ -74,7 +74,8 @@ function fixture(){
     },
     provision:async data=>{
       provisioned++;
-      const emp={id:randomUUID(),sk_id:"AB1234",wix_member_id:member,active:true,authorized:true,portal_access:true,employment_status:"ONBOARDING",
+      // The UUID prefix also looks like a staff ID. Never truncate it to CD9876.
+      const emp={id:"cd9876ab-1000-4000-8000-000000000001",sk_id:"AB1234",wix_member_id:member,active:true,authorized:true,portal_access:true,employment_status:"ONBOARDING",
         corporate_email_address:data.corporateEmail,payload:{successFactors:{wixLoginEmail:email,recruitingApplicantId:data.recruitingApplicantId}}};
       tables.agent_users.push(emp);
       return {wixMember:{member:{id:member}},employee:{id:emp.id,skId:emp.sk_id}};

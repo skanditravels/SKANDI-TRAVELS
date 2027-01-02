@@ -228,6 +228,18 @@ async function route(key, { staff = false, email = false, language } = {}) {
   return { profile, compiled, triggerId, staff, email };
 }
 
+// Verify the very same release, template, audience and published revision as
+// delivery. Never resolve recipients, claim an event or return a profile.
+export async function checkRecruitingEmail(key, language) {
+  if (!["RECRUITING_ACCESS","RECRUITING_APPLICATION_RECEIVED","HIRING_APPLICATION"].includes(key)) return "CHECK";
+  try {
+    const options = key === "HIRING_APPLICATION" ? {staff:true} : {email:true, language:() => language};
+    return await route(key, options) ? "VERIFIED" : "NOT_CONFIGURED";
+  } catch (_) {
+    return "CHECK";
+  }
+}
+
 async function notify(key, eventKey, resolve, options) {
   try {
     const target = await route(key, options);

@@ -84,7 +84,7 @@ function setup(key='SUPPORT_CASE_CREATED',locale='en-US',market='SE') {
   const staff={...validation,SITE_MAP,APP_ROUTES,TtlCache,SkandiError:Error,restRequest:context.restRequest};
   vm.runInNewContext(authSource+'\nthis.checkAccess=isCurrentManagerForEmail;',staff);
   context.isCurrentManagerForEmail=staff.checkAccess;
-  vm.runInNewContext(script+'\nthis.api={notifySupportEvent,notifyApplicationRecorded,notifyApplicantChallenge,notifyTravelPoints}',context);
+  vm.runInNewContext(script+'\nthis.api={checkRecruitingEmail,notifySupportEvent,notifyApplicationRecorded,notifyApplicantChallenge,notifyTravelPoints}',context);
   return {api:context.api,profile,tables,claims,live,settings,state,content,dispatch,logs};
 }
 test('the complete 140-workflow package compiles with exact placeholders for every audience and locale',()=>{
@@ -319,5 +319,21 @@ test('first-time verified mailbox registration uses the localized private challe
     assert.equal(result,registration?'TRIGGER_ACCEPTED':'BLOCKED');
     assert.equal(s.dispatch.length,registration?1:0);
     assert.ok(!JSON.stringify([s.logs,Array.from(s.claims.values())]).includes(code));
+  }
+});
+
+test("readiness verifies published recruiting routes without claiming an event or resolving a recipient",async()=>{
+  for(const [key,locale] of [["RECRUITING_ACCESS","en-US"],["RECRUITING_ACCESS","sv-SE"],
+    ["RECRUITING_APPLICATION_RECEIVED","sv-SE"],["HIRING_APPLICATION","en-US"]]){
+    const s=setup(key,locale);
+    let reads=0;
+    s.state.onMember=()=>reads++;
+    assert.equal(await s.api.checkRecruitingEmail(key,locale),"VERIFIED");
+    if(key!=="HIRING_APPLICATION")assert.equal(await s.api.checkRecruitingEmail(key,"da"),"NOT_CONFIGURED");
+    s.live.revision="changed";
+    assert.equal(await s.api.checkRecruitingEmail(key,locale),"CHECK");
+    s.state.enabled=false;
+    assert.equal(await s.api.checkRecruitingEmail(key,locale),"NOT_CONFIGURED");
+    assert.equal(reads,0);assert.equal(s.claims.size,0);assert.equal(s.dispatch.length,0);
   }
 });

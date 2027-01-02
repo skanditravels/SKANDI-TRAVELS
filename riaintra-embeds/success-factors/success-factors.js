@@ -13,7 +13,7 @@
     let directoryQuery = "";
     let currentHrView = "workforce";
     let currentHrEmployeeTab = "personal";
-    let currentRecruitingView = "dashboard";
+    let currentRecruitingView = "dashboard",readinessTimeout;
     let currentPerformanceView = "reports";
     let hrWorkforceScope = "active";
     let hrSearchQuery = "";
@@ -1215,6 +1215,7 @@
       }
 
       if (data.type === "CAREERS_ERROR") {
+        if(payload.action==="CAREERS_TEST_INTEGRATIONS")finishReadinessCheck();
         if (hasRecruitingAccess()) {
           showActionError(payload.action, payload.message || "The recruiting action could not be completed.");
         }
@@ -1322,6 +1323,11 @@
       if (["HR_STAFF_SAVED", "HR_ORGANIZATION_SAVED", "HR_WIX_RESULT", "HR_BADGE_PRINTED", "HR_BADGE_CONTROL_SAVED", "CAREERS_SAVED", "CAREERS_ACTION_OK"].includes(data.type)) {
         if (data.type.startsWith("CAREERS_") && !hasRecruitingAccess()) return;
         if (data.type.startsWith("HR_") && !hasHrAccess()) return;
+        if(data.type==="CAREERS_ACTION_OK"&&payload.snapshot?.id&&canCheckRecruiting()){
+          finishReadinessCheck();
+          const r=portalState.hr.recruiting;
+          r.integrationSnapshots=[payload.snapshot,...r.integrationSnapshots.filter(x=>x.id!==payload.snapshot.id)].slice(0,20);
+        }
         if(data.type==="CAREERS_ACTION_OK"&&payload.position?.id){
           hrSelectedJobId=payload.position.id;
           const f=$("careerJobForm");if(f)delete f.dataset.sfDirty;
@@ -4265,6 +4271,10 @@
     }
     function renderRecruitingDashboard(r){
       const now=Date.now(),actions=[],upcoming=[];
+      if(canCheckRecruiting()){
+        const report=readinessReport(r);
+        if(report.needsReview)actions.push(rfAction("readiness",report.summary));
+      }
       for(const j of r.jobPostings)if(j.status==="REVIEW")actions.push(rfAction("job","Review requisition · "+j.title,j.id));
       for(const c of r.candidates){
         const name=recordName(c),status=String(c.status||"").toLowerCase();
@@ -4677,16 +4687,96 @@
       `;
     }
 
+    function canCheckRecruiting(){
+      return hasRecruitingAccess()&&(canManageHrRecords()||getProfile()?.successFactorsAccess?.manageRecruiting===true);
+    }
+    const readinessGroups=[
+      ["Candidate sign-in","Candidates need a working email route in their selected language.",[
+        ["EMAIL_RECRUITING_ACCESS_EN","Access codes · English","Review the English access email and published automation."],
+        ["EMAIL_RECRUITING_ACCESS_SV","Access codes · Swedish","Review the Swedish access email and published automation."],
+        ["career_candidate_profiles","Verified profiles","Check the candidate identity deployment and profile columns."],
+        ["career_applicant_accounts","Application links","Check candidate_profile_id and submission_key on applications."],
+        ["career_applicant_access_codes","Code records","Check access to the code table."],
+        ["career_applicant_sessions","Portal sessions","Check access to the session table."],
+        ["career_mailbox_messages","Delivery records","Check the private mailbox columns and unique message key."],
+        ["consume_career_applicant_code","Single-use codes","Verify the code verification function in Supabase and refresh the API schema."]
+      ]],
+      ["Applications and messages","Check CV privacy and each audience separately.",[
+        ["private_assets","Private CV and signature storage","Confirm skandi-private-assets is private and accessible to the backend."],
+        ["EMAIL_RECRUITING_APPLICATION_RECEIVED_EN","Receipts · English","Review the English application receipt automation."],
+        ["EMAIL_RECRUITING_APPLICATION_RECEIVED_SV","Receipts · Swedish","Review the Swedish application receipt automation."],
+        ["EMAIL_HIRING_APPLICATION_EN","Manager alerts","Check the active-manager audience, approved sender and English template."],
+        ["HR_RECRUITING_NOTICE_TRIGGER_ID","Interview and offer notices","Check the recruiting notice trigger ID in Wix Secrets Manager."]
+      ]],
+      ["Offers and signatures","Check both functions before issuing an offer.",[
+        ["issue_career_offer","Offer issuance","Check the offer deployment and the backend role."],
+        ["record_career_document_decision","Signature and decision","Check the document decision deployment and the backend role."]
+      ]],
+      ["Hiring and employee setup","Check the hire notification, role mapping and Employee Central handoff.",[
+        ["HR_HIRE_AUTOMATION_TRIGGER_ID","Hire notification","Check the hire automation trigger ID in Wix Secrets Manager."],
+        ["WIX_STAFF_ROLE_IDS","Staff role mapping","Check SKANDI_STAFF and the separate role IDs for the jobs being filled."],
+        ["employee_central_work","Employee Central work queue","Check the Employee Central deployment and table access."],
+        ["apply_employee_central_assignment","Assignment changes","Check the assignment function and the backend role."]
+      ]]
+    ];
+    const checkLabels={VERIFIED:"Route verified",PRESENT:"Setting present",PRIVATE:"Private",READABLE:"Readable",LISTED:"API listed",
+      CHECK:"Review",NOT_CONFIGURED:"No active setting",UNVERIFIED:"Unverified"};
+    const checkPassed=status=>["VERIFIED","PRESENT","PRIVATE","READABLE","LISTED"].includes(status);
+    function readinessSource(key){
+      if(key==="private_assets")return "skandi-private-assets";
+      if(key.startsWith("EMAIL_"))return "SKANDI_"+key.replace(/_(EN|SV)$/,"");
+      return /^(HR_|WIX_)/.test(key)?"SKANDI_"+key:key;
+    }
+    function readinessReport(r){
+      const [latest,prior]=r.integrationSnapshots;
+      const time=Date.parse(latest?.checked_at);
+      const known=Number.isFinite(time)&&latest.payload?.version===2;
+      const stale=known&&Date.now()-time>86400000;
+      const checks=known?latest.payload.checks||{}:{};
+      const previous=prior?.payload?.version===2?prior.payload.checks||{}:{};
+      const issues=readinessGroups.flatMap(group=>group[2]).filter(([key])=>!checkPassed(checks[key])).length;
+      const summary=!known?"Run recruiting readiness checks":stale?"Recheck recruiting · last check over 24 hours ago":
+        issues?"Recruiting readiness · "+issues+" to review":"Configuration checked";
+      return {checks,previous,known,stale,issues,summary,needsReview:!known||stale||issues>0,
+        when:known?new Date(time).toLocaleString():"No current check"};
+    }
+    function finishReadinessCheck(){
+      clearTimeout(readinessTimeout);
+      readinessTimeout=null;
+      document.querySelectorAll('[data-action="careers-test-integrations"]').forEach(button=>{
+        button.disabled=false;button.textContent="Check readiness";
+      });
+    }
     function renderRecruitingIntegrations(recruiting) {
-      return `
-        <div class="hr-action-row" style="margin-bottom:12px">
-          <button class="primary-button" type="button" data-action="careers-test-integrations">Test integrations</button>
+      if(!canCheckRecruiting())return '<p>Ask a recruiting manager to review system readiness.</p>';
+      const {checks,previous,known,summary,when}=readinessReport(recruiting);
+      const groups=readinessGroups.map(([name,description,rows])=>{
+        const needsReview=rows.some(([key])=>!checkPassed(checks[key]));
+        return `<details class="rf-checks" ${known&&needsReview?"open":""}>
+          <summary>${escapeHtml(name)} <span>${!known?"Unchecked":needsReview?"Review":"Checked"}</span></summary>
+          <p>${escapeHtml(description)}</p>
+          ${rows.map(([key,label,remedy])=>{
+            const status=checks[key],ok=checkPassed(status);
+            const change=known&&previous[key]&&checkPassed(previous[key])!==ok?(ok?" · Resolved":" · New issue"):"";
+            const result=Object.hasOwn(checkLabels,status)?checkLabels[status]:"Unchecked";
+            return `<div class="rf-check-row ${known&&!ok?"needs-review":""}">
+              <strong>${escapeHtml(label)}</strong><span>${escapeHtml(result+change)}</span>
+              ${known&&!ok?`<p>${escapeHtml(remedy)} <code>${escapeHtml(readinessSource(key))}</code></p>`:""}
+            </div>`;
+          }).join("")}
+        </details>`;
+      }).join("");
+      return `<section class="rf-box">
+        <h3>Recruiting readiness</h3>
+        <p>${escapeHtml(summary)} · ${escapeHtml(when)}</p>
+        <div class="hr-action-row">
+          <button class="primary-button" type="button" data-action="careers-test-integrations" ${readinessTimeout?"disabled":""}>${readinessTimeout?"Checking…":"Check readiness"}</button>
           <button class="secondary-button" type="button" data-action="careers-schedule-maintenance">Schedule maintenance</button>
         </div>
-        <div class="rf-box"><p>Configuration presence and database reads only. Email receipt and access grants require a separate check.</p>
-        ${Object.entries(recruiting.integrationSnapshots[0]?.payload?.checks||{}).map(([key,state])=>`<p>${escapeHtml(key)} · <strong>${escapeHtml(state)}</strong></p>`).join("")}</div>
-        ${renderRecruitingRecords("Integration Snapshots", recruiting.integrationSnapshots, "apps")}
-      `;
+        <p>This checks configuration without sending email or changing employee access. Verify delivery, sign-in and a full hire separately in staging.</p>
+        ${groups}
+      </section>
+      ${renderRecruitingRecords("Integration Snapshots",recruiting.integrationSnapshots,"apps")}`;
     }
 
     function renderRecruitingMailbox(r) {
@@ -4713,7 +4803,7 @@
               </form>
               <div class="hr-action-row" style="justify-content:flex-start;margin-top:12px">
                 <button class="primary-button" type="submit" form="careerSettingsForm">Save settings</button>
-                <button class="secondary-button" type="button" data-action="careers-test-integrations">Test integrations</button>
+                ${canCheckRecruiting()?rfAction("readiness","Recruiting readiness"):""}
               </div>
             </div>
           </section>
@@ -5647,6 +5737,7 @@
       if(action==="plan")return go("onboarding");
       if(action==="profile")return go("candidate");
       if(action==="mail")return go("mailbox");
+      if(action==="readiness"&&canCheckRecruiting())return go("integrations");
       if(action==="task")return handleAction("careers-edit-onboarding-task",element,event);
       if(action==="employee"&&c&&canManageHrRecords()){
         const ref=c.payload?.staffOnboarding;
@@ -6052,7 +6143,13 @@
         if (!hasRecruitingAccess()) return;
         openRecruitingRecordDialog("onboarding");
       } else if (action === "careers-test-integrations") {
-        if (!hasRecruitingAccess()) return;
+        if (!canCheckRecruiting()||readinessTimeout) return;
+        element.disabled=true;
+        element.textContent="Checking…";
+        readinessTimeout=setTimeout(()=>{
+          finishReadinessCheck();
+          showToast("Check not confirmed","Refresh before running the check again.","warning");
+        },30000);
         post("CAREERS_TEST_INTEGRATIONS", { source: "SuccessFactors" });
       } else if (action === "careers-schedule-maintenance") {
         if (!hasRecruitingAccess()) return;

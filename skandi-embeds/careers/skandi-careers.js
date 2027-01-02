@@ -143,6 +143,34 @@ function renderJobFilters(){
   options($("levelFilter"),unique(state.jobs.map(j=>j.level)),"All levels");
 }
 let jobsLoaded=false,listTimeout=null;
+let accessBlocked=false,accessRetry,codeRequest,resendDelay;
+function renderAccess(){
+  $("accessNotice").classList.toggle("hidden",!accessBlocked);
+  $("requestCodeBtn").classList.toggle("hidden",accessBlocked);
+  $("requestCodeBtn").disabled=!!(codeRequest||resendDelay);
+  $("retryAccessBtn").disabled=!!accessRetry;
+  requestHeight();
+}
+function finishAccessCheck(available){
+  clearTimeout(accessRetry);
+  accessRetry=null;
+  if(typeof available==="boolean")accessBlocked=!available;
+  // Older page controllers omit the flag. Allow the server to decide.
+  else if(available===undefined)accessBlocked=false;
+  renderAccess();
+}
+$("retryAccessBtn").onclick=()=>{
+  if(accessRetry)return;
+  accessRetry=setTimeout(()=>finishAccessCheck(null),12000);
+  renderAccess();
+  post("CAREERS_REFRESH",{version:VERSION});
+};
+function resetCodeRequest(){
+  clearTimeout(codeRequest);
+  clearTimeout(resendDelay);
+  codeRequest=resendDelay=null;
+  renderAccess();
+}
 function listUnavailable(){
   if(jobsLoaded)return;
   clearTimeout(listTimeout);
@@ -215,7 +243,7 @@ function openApply(){
   if(!state.sessionToken){
     state.pendingApply=true;
     setHubView("portal");
-    setStatus("portalLoginStatus","Create or sign in to your Careers account before applying.","");
+    setStatus("portalLoginStatus",accessBlocked?"":"Create or sign in to your Careers account before applying.","");
     return;
   }
   state.pendingApply=false;
@@ -416,6 +444,7 @@ function renderPortal(){
   setPortalTab(state.portalTab);
 }
 function portalLoggedOut(){
+  resetCodeRequest();
   state.sessionToken="";
   state.portalData=null;
   state.pendingApply=false;
@@ -642,7 +671,14 @@ $("applyNextBtn").onclick=()=>{
 $("requestCodeBtn").onclick=()=>{
   const email=$("careerApplicantLoginEmail").value.trim();
   if(!email){setStatus("portalLoginStatus","Enter your candidate email.","error");return}
-  showLoading(true,"Requesting access","Checking the Careers applicant record.");
+  if(accessBlocked||codeRequest||resendDelay)return;
+  if(!$("careerApplicantLoginEmail").reportValidity())return;
+  setStatus("portalLoginStatus","Requesting access","");
+  codeRequest=setTimeout(()=>{
+    resetCodeRequest();
+    setStatus("portalLoginStatus","We couldn’t confirm your request. Check your inbox before trying again.","error");
+  },18000);
+  renderAccess();
   post("APPLICANT_PORTAL_REQUEST_CODE",{email});
 };
 $("loginBtn").onclick=()=>{
@@ -685,8 +721,9 @@ window.addEventListener("message",event=>{
     return;
   }
 
-  if(message.type==="CAREERS_LIST_UNAVAILABLE"){listUnavailable();return;}
+  if(message.type==="CAREERS_LIST_UNAVAILABLE"){finishAccessCheck(null);listUnavailable();return;}
   if(message.type==="CAREERS_DATA"){
+    finishAccessCheck(payload.accessAvailable);
 
     clearTimeout(listTimeout);
     jobsLoaded=true;
@@ -714,8 +751,18 @@ window.addEventListener("message",event=>{
   }
 
   if(message.type==="APPLICANT_PORTAL_CODE_RESULT"){
-    showLoading(false);
-    setStatus("portalLoginStatus",payload.message||"Access code request received.",payload.ok===false?"error":"ok");
+    if(!codeRequest)return;
+    resetCodeRequest();
+    if(payload.code==="CAREERS_ACCESS_UNAVAILABLE"){
+      setStatus("portalLoginStatus","","");
+      finishAccessCheck(false);
+    }else if(payload.ok===true){
+      resendDelay=setTimeout(resetCodeRequest,60000);
+      renderAccess();
+      setStatus("portalLoginStatus","Check your inbox and spam folder. You can request another code in one minute.","ok");
+    }else{
+      setStatus("portalLoginStatus",payload.error||payload.message||"Careers is temporarily unavailable.","error");
+    }
     return;
   }
 
@@ -725,6 +772,7 @@ window.addEventListener("message",event=>{
       setStatus("portalLoginStatus",payload.error||payload.message||"Could not sign in.","error");
       return;
     }
+    resetCodeRequest();
     state.sessionToken=payload.sessionToken||"";
     state.portalData=payload;
     renderPortal();
@@ -785,6 +833,8 @@ window.addEventListener("message",event=>{
   }
 
   if(message.type==="CAREERS_ERROR"){
+    if(codeRequest)resetCodeRequest();
+    if(accessRetry)finishAccessCheck(null);
     showLoading(false);
     const text=payload.message||"Careers is temporarily unavailable.";
     toast(text,true);
